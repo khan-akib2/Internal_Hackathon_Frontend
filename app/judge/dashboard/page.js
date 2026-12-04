@@ -7,6 +7,7 @@ import api from '@/services/api';
 import { useAuth } from '@/hooks/useAuth';
 import toast from 'react-hot-toast';
 import Logo from '@/components/Logo';
+import DocumentViewer from '@/components/DocumentViewer';
 
 const CATEGORIES = [
   { key: 'problemSolving',           label: 'Problem Solving',           max: 20 },
@@ -32,10 +33,12 @@ export default function JudgeDashboard() {
   const [submitting, setSubmitting] = useState(false);
   const [saving, setSaving]       = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [activeDoc, setActiveDoc]   = useState(null);
 
   const total    = CATEGORIES.reduce((s, c) => s + Number(scores[c.key] || 0), 0);
   const scored   = Object.keys(scoredMap).length;
-  const pct      = teams.length ? Math.round((scored / teams.length) * 100) : 0;
+  const pct      = teams.length ? Math.min(100, Math.max(0, Math.round((scored / teams.length) * 100))) : 0;
+  const remaining = Math.max(0, teams.length - scored);
   const pending  = teams.filter(t => !scoredMap[t._id] && (
     t.teamName.toLowerCase().includes(search.toLowerCase()) ||
     t.projectTitle?.toLowerCase().includes(search.toLowerCase())
@@ -51,8 +54,12 @@ export default function JudgeDashboard() {
     try {
       const [tr, sr] = await Promise.all([api.get('/teams'), api.get('/scores/my')]);
       setTeams(tr.data);
+      const validIds = new Set(tr.data.map(t => t._id));
       const m = {};
-      sr.data.forEach(s => { if (!s.isDraft) m[s.teamId?._id || s.teamId] = s; });
+      sr.data.forEach(s => {
+        const tid = s.teamId?._id || s.teamId;
+        if (!s.isDraft && tid && validIds.has(tid)) m[tid] = s;
+      });
       setScoredMap(m);
     } catch { toast.error('Failed to load'); }
   };
@@ -159,7 +166,7 @@ export default function JudgeDashboard() {
                   {scored} of {teams.length} teams
                 </p>
               </div>
-              <div className="w-full h-1 rounded-full" style={{ background: 'var(--hover)' }}>
+              <div className="w-full h-1 rounded-full overflow-hidden" style={{ background: 'var(--hover)' }}>
                 <motion.div className="h-1 rounded-full" style={{ background: 'var(--cream)' }}
                   initial={{ width: 0 }} animate={{ width: `${pct}%` }}
                   transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }} />
@@ -176,7 +183,7 @@ export default function JudgeDashboard() {
               {[
                 { label: 'Total Teams', value: teams.length },
                 { label: 'Evaluated',   value: scored },
-                { label: 'Remaining',   value: teams.length - scored }
+                { label: 'Remaining',   value: remaining }
               ].map(({ label, value }) => (
                 <div key={label} className="card p-4">
                   <p className="text-xs mb-2" style={{ color: 'var(--cream-35)' }}>{label}</p>
@@ -272,16 +279,18 @@ export default function JudgeDashboard() {
                   style={{ borderTop: '1px solid var(--line)' }}>
                   <span className="text-xs font-medium mr-1" style={{ color: 'var(--cream-35)' }}>Documents</span>
                   {selected.prdUrl && (
-                    <a href={selected.prdUrl} target="_blank" rel="noreferrer" className="btn-ghost"
-                      style={{ fontSize: '12px', padding: '7px 14px', gap: '5px', textDecoration: 'none' }}>
+                    <button type="button" onClick={() => setActiveDoc({ title: `${selected.teamName} — PRD`, url: selected.prdUrl })}
+                      className="btn-ghost"
+                      style={{ fontSize: '12px', padding: '7px 14px', gap: '5px' }}>
                       <FileText size={12} strokeWidth={1.5} /> View PRD
-                    </a>
+                    </button>
                   )}
                   {selected.trdUrl && (
-                    <a href={selected.trdUrl} target="_blank" rel="noreferrer" className="btn-ghost"
-                      style={{ fontSize: '12px', padding: '7px 14px', gap: '5px', textDecoration: 'none' }}>
+                    <button type="button" onClick={() => setActiveDoc({ title: `${selected.teamName} — TRD`, url: selected.trdUrl })}
+                      className="btn-ghost"
+                      style={{ fontSize: '12px', padding: '7px 14px', gap: '5px' }}>
                       <FileText size={12} strokeWidth={1.5} /> View TRD
-                    </a>
+                    </button>
                   )}
                 </div>
               )}
@@ -405,16 +414,18 @@ export default function JudgeDashboard() {
                 {(selected.prdUrl || selected.trdUrl) && (
                   <div className="flex gap-3 pt-1">
                     {selected.prdUrl && (
-                      <a href={selected.prdUrl} target="_blank" rel="noreferrer" className="btn-ghost"
+                      <button type="button" onClick={() => setActiveDoc({ title: `${selected.teamName} — PRD`, url: selected.prdUrl })}
+                        className="btn-ghost"
                         style={{ fontSize: '12px', padding: '8px 14px' }}>
                         <FileText size={12} strokeWidth={1.5} /> PRD
-                      </a>
+                      </button>
                     )}
                     {selected.trdUrl && (
-                      <a href={selected.trdUrl} target="_blank" rel="noreferrer" className="btn-ghost"
+                      <button type="button" onClick={() => setActiveDoc({ title: `${selected.teamName} — TRD`, url: selected.trdUrl })}
+                        className="btn-ghost"
                         style={{ fontSize: '12px', padding: '8px 14px' }}>
                         <FileText size={12} strokeWidth={1.5} /> TRD
-                      </a>
+                      </button>
                     )}
                   </div>
                 )}
@@ -423,6 +434,8 @@ export default function JudgeDashboard() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <DocumentViewer doc={activeDoc} onClose={() => setActiveDoc(null)} />
     </div>
   );
 }

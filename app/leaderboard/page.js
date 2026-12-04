@@ -59,39 +59,72 @@ export default function Leaderboard() {
 
       <div className="max-w-2xl mx-auto px-5 py-5">
 
-        {/* Tabs */}
-        <div className="flex gap-1 p-1 rounded-xl mb-5"
-          style={{ background: 'var(--surface)', border: '1px solid var(--line)' }}>
-          {[
-            { key: 'rankings', label: 'Rankings' },
-            { key: 'awards',   label: 'Awards'   }
-          ].map(({ key, label }) => (
-            <button key={key} onClick={() => setTab(key)}
-              className="flex-1 py-2.5 rounded-lg text-sm font-medium transition-all duration-200"
-              style={tab === key ? {
-                background: 'var(--cream)', color: 'var(--bg)'
-              } : { color: 'var(--cream-35)' }}>
-              {label}
-            </button>
-          ))}
-        </div>
-
         {loading ? (
           <div className="flex items-center justify-center py-20">
             <div className="w-7 h-7 border rounded-full animate-spin"
               style={{ borderColor: 'var(--line-md)', borderTopColor: 'var(--cream)' }} />
           </div>
-        ) : !data || data.rankings.length === 0 ? (
-          <div className="text-center py-20">
-            <p className="text-sm font-medium mb-1" style={{ color: 'var(--cream-35)' }}>
-              No results yet
+        ) : !data?.published ? (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="card-hi p-7 sm:p-9 my-6"
+          >
+            <p
+              className="text-xs font-medium uppercase tracking-[0.18em] mb-4"
+              style={{ color: 'var(--accent)' }}
+            >
+              Results Pending
             </p>
-            <p className="text-xs" style={{ color: 'var(--cream-35)', opacity: 0.6 }}>
-              Results will appear here once judges begin submitting scores
+
+            <h2
+              className="font-medium leading-snug mb-3"
+              style={{ fontSize: '1.25rem', color: 'var(--cream)', letterSpacing: '-0.02em' }}
+            >
+              Hold your horses, code wizards — the trophies are still getting polished.
+            </h2>
+
+            <p className="text-sm leading-relaxed mb-6" style={{ color: 'var(--cream-60)' }}>
+              Our judges are busy arguing over semicolons, counting caffeine cups, and figuring out who broke production in the coolest way.
+              The scoreboard will appear here as soon as the admin publishes the results.
             </p>
-          </div>
+
+            <div className="divider mb-4" />
+
+            <p className="text-xs" style={{ color: 'var(--cream-35)' }}>
+              Good code takes time — legendary rankings take just a little longer. Checking every 30s automatically.
+            </p>
+          </motion.div>
         ) : (
-          <AnimatePresence mode="wait">
+          <>
+            {/* Tabs */}
+            <div className="flex gap-1 p-1 rounded-xl mb-5"
+              style={{ background: 'var(--surface)', border: '1px solid var(--line)' }}>
+              {[
+                { key: 'rankings', label: 'Rankings' },
+                { key: 'awards',   label: 'Awards'   }
+              ].map(({ key, label }) => (
+                <button key={key} onClick={() => setTab(key)}
+                  className="flex-1 py-2.5 rounded-lg text-sm font-medium transition-all duration-200"
+                  style={tab === key ? {
+                    background: 'var(--cream)', color: 'var(--bg)'
+                  } : { color: 'var(--cream-35)' }}>
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {data.rankings.length === 0 ? (
+              <div className="text-center py-20">
+                <p className="text-sm font-medium mb-1" style={{ color: 'var(--cream-35)' }}>
+                  No results yet
+                </p>
+                <p className="text-xs" style={{ color: 'var(--cream-35)', opacity: 0.6 }}>
+                  Results will appear here once judges begin submitting scores
+                </p>
+              </div>
+            ) : (
+              <AnimatePresence mode="wait">
 
             {/* ── Rankings tab ── */}
             {tab === 'rankings' && (
@@ -211,7 +244,9 @@ export default function Leaderboard() {
                 })}
               </motion.div>
             )}
-          </AnimatePresence>
+              </AnimatePresence>
+            )}
+          </>
         )}
       </div>
     </div>

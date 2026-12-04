@@ -21,8 +21,9 @@ export default function Logo({ size = 'md', showText = true, href, className = '
       <div style={{ width: dims.img, height: dims.img, position: 'relative', flexShrink: 0 }}>
         <Image
           src="/logo.png"
-          alt="NIT-CoDeX Hackathon 2026"
+          alt="NIT-CoDeX2.0 Hackathon 2026"
           fill
+          sizes={`${dims.img}px`}
           style={{ objectFit: 'contain' }}
           priority
         />
@@ -37,7 +38,7 @@ export default function Logo({ size = 'md', showText = true, href, className = '
             letterSpacing: '-0.02em',
             lineHeight: 1.2
           }}>
-            NIT-CoDeX
+            NIT-CoDeX2.0
           </p>
           <p style={{
             fontFamily: 'Clash Grotesk, sans-serif',

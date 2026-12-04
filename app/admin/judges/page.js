@@ -7,6 +7,7 @@ import { ChevronLeft, Plus, Trash2, ToggleLeft, ToggleRight, X, Eye, EyeOff } fr
 import api from '@/services/api';
 import { useAuth } from '@/hooks/useAuth';
 import toast from 'react-hot-toast';
+import ConfirmModal from '@/components/ConfirmModal';
 
 export default function AdminJudges() {
   const { loading } = useAuth('admin');
@@ -16,6 +17,7 @@ export default function AdminJudges() {
   const [showPwd, setShowPwd]     = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [actionId, setActionId]   = useState(null);
+  const [confirmJudge, setConfirmJudge] = useState(null);
 
   useEffect(() => { if (!loading) load(); }, [loading]);
 
@@ -38,13 +40,14 @@ export default function AdminJudges() {
     finally { setSubmitting(false); }
   };
 
-  const remove = async (id) => {
-    if (!confirm('Delete this judge?')) return;
-    setActionId(id + 'd');
+  const remove = async () => {
+    if (!confirmJudge) return;
+    setActionId(confirmJudge._id + 'd');
     try {
-      await api.delete(`/admin/judges/${id}`);
-      setJudges(p => p.filter(j => j._id !== id));
+      await api.delete(`/admin/judges/${confirmJudge._id}`);
+      setJudges(p => p.filter(j => j._id !== confirmJudge._id));
       toast.success('Removed');
+      setConfirmJudge(null);
     } catch { toast.error('Failed'); } finally { setActionId(null); }
   };
 
@@ -120,7 +123,7 @@ export default function AdminJudges() {
                       style={{ borderColor: 'rgba(242,234,216,0.1)', borderTopColor: 'currentColor' }} />
                   : j.isActive ? <ToggleRight size={16} strokeWidth={1.5} /> : <ToggleLeft size={16} strokeWidth={1.5} />}
               </button>
-              <button onClick={() => remove(j._id)} disabled={actionId === j._id + 'd'}
+              <button onClick={() => setConfirmJudge(j)} disabled={actionId === j._id + 'd'}
                 className="btn-ghost"
                 style={{ padding: '6px 10px', color: '#dc6b6b', borderColor: 'rgba(220,107,107,0.2)' }}>
                 {actionId === j._id + 'd'
@@ -188,6 +191,16 @@ export default function AdminJudges() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <ConfirmModal
+        open={Boolean(confirmJudge)}
+        title="Delete judge?"
+        message={confirmJudge ? `Remove "${confirmJudge.name}" from judge accounts? This action cannot be undone.` : ''}
+        confirmLabel="Delete judge"
+        loading={Boolean(confirmJudge && actionId === confirmJudge._id + 'd')}
+        onConfirm={remove}
+        onCancel={() => setConfirmJudge(null)}
+      />
     </div>
   );
 }

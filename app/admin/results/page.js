@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
-import { ChevronLeft, RefreshCw } from 'lucide-react';
+import { ChevronLeft, RefreshCw, Eye, EyeOff } from 'lucide-react';
 import api from '@/services/api';
 import { useAuth } from '@/hooks/useAuth';
 import toast from 'react-hot-toast';
@@ -15,14 +15,30 @@ export default function AdminResults() {
   const [results, setResults]   = useState(null);
   const [fetching, setFetching] = useState(true);
   const [refreshing, setRef]    = useState(false);
+  const [published, setPublished] = useState(false);
+  const [publishing, setPublishing] = useState(false);
 
   useEffect(() => { if (!loading) load(); }, [loading]);
 
   const load = async (r = false) => {
     if (r) setRef(true);
-    try { const { data } = await api.get('/admin/results'); setResults(data); }
+    try {
+      const [res, settings] = await Promise.all([api.get('/admin/results'), api.get('/admin/settings')]);
+      setResults(res.data);
+      setPublished(Boolean(settings.data.leaderboardPublished));
+    }
     catch { toast.error('Failed to load'); }
     finally { setFetching(false); setRef(false); }
+  };
+
+  const togglePublish = async () => {
+    setPublishing(true);
+    try {
+      const { data } = await api.post('/admin/publish-leaderboard');
+      setPublished(data.published);
+      toast.success(data.published ? 'Leaderboard published to everyone' : 'Leaderboard hidden from public');
+    } catch { toast.error('Failed to update'); }
+    finally { setPublishing(false); }
   };
 
   if (loading || fetching) return <Loader />;
@@ -44,11 +60,22 @@ export default function AdminResults() {
             </Link>
             <p className="text-sm font-semibold" style={{ color: 'var(--cream)' }}>Results</p>
           </div>
-          <button onClick={() => load(true)} disabled={refreshing} className="btn-ghost"
-            style={{ padding: '6px 10px', fontSize: '12px', gap: '5px' }}>
-            <RefreshCw size={12} strokeWidth={2} className={refreshing ? 'animate-spin' : ''} />
-            <span className="hidden sm:inline">Refresh</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button onClick={togglePublish} disabled={publishing}
+              className={published ? 'btn-primary' : 'btn-ghost'}
+              style={{ padding: '6px 12px', fontSize: '12px', gap: '5px' }}>
+              {publishing
+                ? <span className="w-3 h-3 border rounded-full animate-spin"
+                    style={{ borderColor: 'rgba(242,234,216,0.2)', borderTopColor: 'currentColor' }} />
+                : published ? <Eye size={12} strokeWidth={2} /> : <EyeOff size={12} strokeWidth={2} />}
+              <span>{published ? 'Published' : 'Publish Leaderboard'}</span>
+            </button>
+            <button onClick={() => load(true)} disabled={refreshing} className="btn-ghost"
+              style={{ padding: '6px 10px', fontSize: '12px', gap: '5px' }}>
+              <RefreshCw size={12} strokeWidth={2} className={refreshing ? 'animate-spin' : ''} />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+          </div>
         </div>
       </header>
 

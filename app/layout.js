@@ -2,8 +2,8 @@ import './globals.css';
 import { Toaster } from 'react-hot-toast';
 
 export const metadata = {
-  title: 'NIT-CoDeX Hackathon 2026 — Judging Platform',
-  description: 'Official judging and scoring platform for NIT-CoDeX Hackathon 2026'
+  title: 'NIT-CoDeX2.0 Hackathon 2026 — Judging Platform',
+  description: 'Official judging and scoring platform for NIT-CoDeX2.0 Hackathon 2026'
 };
 
 export default function RootLayout({ children }) {

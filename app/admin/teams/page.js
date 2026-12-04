@@ -7,6 +7,8 @@ import { ChevronLeft, Search, Trash2, FileText, Pencil, X, Check } from 'lucide-
 import api from '@/services/api';
 import { useAuth } from '@/hooks/useAuth';
 import toast from 'react-hot-toast';
+import DocumentViewer from '@/components/DocumentViewer';
+import ConfirmModal from '@/components/ConfirmModal';
 
 const EMPTY_FORM = {
   teamName: '', leaderName: '', email: '', institute: '',
@@ -22,6 +24,8 @@ export default function AdminTeams() {
   const [editTeam, setEditTeam] = useState(null);
   const [form, setForm]         = useState(EMPTY_FORM);
   const [saving, setSaving]     = useState(false);
+  const [activeDoc, setActiveDoc] = useState(null);
+  const [confirmTeam, setConfirmTeam] = useState(null);
 
   useEffect(() => { if (!loading) load(); }, [loading]);
 
@@ -30,13 +34,14 @@ export default function AdminTeams() {
     catch { toast.error('Failed to load teams'); }
   };
 
-  const del = async (id) => {
-    if (!confirm('Delete this team? This cannot be undone.')) return;
-    setDel(id);
+  const del = async () => {
+    if (!confirmTeam) return;
+    setDel(confirmTeam._id);
     try {
-      await api.delete(`/teams/${id}`);
-      setTeams(p => p.filter(t => t._id !== id));
+      await api.delete(`/teams/${confirmTeam._id}`);
+      setTeams(p => p.filter(t => t._id !== confirmTeam._id));
       toast.success('Team deleted');
+      setConfirmTeam(null);
     } catch { toast.error('Failed to delete'); } finally { setDel(null); }
   };
 
@@ -150,22 +155,24 @@ export default function AdminTeams() {
 
                   <div className="flex items-center gap-1.5 shrink-0">
                     {team.prdUrl && (
-                      <a href={team.prdUrl} target="_blank" rel="noreferrer" className="btn-ghost"
+                      <button type="button" onClick={() => setActiveDoc({ title: `${team.teamName} — PRD`, url: team.prdUrl })}
+                        className="btn-ghost"
                         style={{ padding: '6px 10px', fontSize: '11px', gap: '4px' }}>
                         <FileText size={11} strokeWidth={1.5} /> PRD
-                      </a>
+                      </button>
                     )}
                     {team.trdUrl && (
-                      <a href={team.trdUrl} target="_blank" rel="noreferrer" className="btn-ghost"
+                      <button type="button" onClick={() => setActiveDoc({ title: `${team.teamName} — TRD`, url: team.trdUrl })}
+                        className="btn-ghost"
                         style={{ padding: '6px 10px', fontSize: '11px', gap: '4px' }}>
                         <FileText size={11} strokeWidth={1.5} /> TRD
-                      </a>
+                      </button>
                     )}
                     <button onClick={() => openEdit(team)} className="btn-ghost"
                       style={{ padding: '6px 10px' }}>
                       <Pencil size={12} strokeWidth={1.5} />
                     </button>
-                    <button onClick={() => del(team._id)} disabled={deleting === team._id}
+                    <button onClick={() => setConfirmTeam(team)} disabled={deleting === team._id}
                       className="btn-ghost"
                       style={{ padding: '6px 10px', color: '#dc6b6b', borderColor: 'rgba(220,107,107,0.2)' }}>
                       {deleting === team._id
@@ -270,6 +277,18 @@ export default function AdminTeams() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <DocumentViewer doc={activeDoc} onClose={() => setActiveDoc(null)} />
+
+      <ConfirmModal
+        open={Boolean(confirmTeam)}
+        title="Delete team?"
+        message={confirmTeam ? `Remove "${confirmTeam.teamName}" and its submitted scores? This action cannot be undone.` : ''}
+        confirmLabel="Delete team"
+        loading={Boolean(confirmTeam && deleting === confirmTeam._id)}
+        onConfirm={del}
+        onCancel={() => setConfirmTeam(null)}
+      />
     </div>
   );
 }
