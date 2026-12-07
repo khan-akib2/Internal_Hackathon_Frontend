@@ -3,11 +3,11 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
-import { Users, Star, Trophy, BarChart3, Lock, Unlock, LogOut, ArrowRight, Activity, Eye, EyeOff } from 'lucide-react';
+import { Users, Star, Trophy, BarChart3, Lock, Unlock, ArrowRight, Activity, Eye, EyeOff } from 'lucide-react';
 import api from '@/services/api';
 import { useAuth } from '@/hooks/useAuth';
 import toast from 'react-hot-toast';
-import Logo from '@/components/Logo';
+import SidebarShell, { ADMIN_NAV } from '@/components/SidebarShell';
 
 export default function AdminDashboard() {
   const { user, loading, logout } = useAuth('admin');
@@ -56,46 +56,40 @@ export default function AdminDashboard() {
   if (loading) return <Loader />;
 
   return (
-    <div className="min-h-screen" style={{ background: 'var(--bg)' }}>
-
-      <header style={{ background: 'var(--surface)', borderBottom: '1px solid var(--line)' }}
-        className="sticky top-0 z-40 px-5 py-3.5">
-        <div className="max-w-4xl mx-auto flex items-center justify-between">
-          <Logo size="sm" showText />
-
-          <div className="flex items-center gap-2">
-            <button onClick={togglePublish} disabled={publishing}
-              className={published ? 'btn-primary' : 'btn-ghost'}
-              style={published ? {
-                padding: '7px 14px', fontSize: '12px', gap: '5px'
-              } : { padding: '7px 14px', fontSize: '12px', gap: '5px' }}>
-              {publishing
-                ? <span className="w-3 h-3 border rounded-full animate-spin"
-                    style={{ borderColor: 'rgba(242,234,216,0.2)', borderTopColor: 'currentColor' }} />
-                : published ? <Eye size={12} strokeWidth={2} /> : <EyeOff size={12} strokeWidth={2} />}
-              <span className="hidden sm:inline">{published ? 'Published' : 'Publish leaderboard'}</span>
-            </button>
-            <button onClick={toggleLock} disabled={locking}
-              className="btn-ghost"
-              style={locked ? {
-                borderColor: 'rgba(220,107,107,0.25)', color: '#dc6b6b',
-                padding: '7px 14px', fontSize: '12px', gap: '5px'
-              } : { padding: '7px 14px', fontSize: '12px', gap: '5px' }}>
-              {locking
-                ? <span className="w-3 h-3 border rounded-full animate-spin"
-                    style={{ borderColor: 'rgba(242,234,216,0.2)', borderTopColor: 'currentColor' }} />
-                : locked ? <Lock size={12} strokeWidth={2} /> : <Unlock size={12} strokeWidth={2} />}
-              <span className="hidden sm:inline">{locked ? 'Locked' : 'Lock scoring'}</span>
-            </button>
-            <button onClick={logout} className="btn-ghost"
-              style={{ padding: '7px 12px', fontSize: '12px', gap: '5px' }}>
-              <LogOut size={13} strokeWidth={1.5} />
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <div className="max-w-4xl mx-auto px-5 py-7">
+    <SidebarShell
+      navItems={ADMIN_NAV}
+      user={user}
+      roleLabel="Admin"
+      onLogout={logout}
+      homeHref="/admin"
+      title="Admin Overview"
+      headerRight={
+        <>
+          <button onClick={togglePublish} disabled={publishing}
+            className={published ? 'btn-primary' : 'btn-ghost'}
+            style={{ padding: '7px 14px', fontSize: '12px', gap: '5px' }}>
+            {publishing
+              ? <span className="w-3 h-3 border rounded-full animate-spin"
+                  style={{ borderColor: 'rgba(242,234,216,0.2)', borderTopColor: 'currentColor' }} />
+              : published ? <Eye size={12} strokeWidth={2} /> : <EyeOff size={12} strokeWidth={2} />}
+            <span className="hidden sm:inline">{published ? 'Published' : 'Publish leaderboard'}</span>
+          </button>
+          <button onClick={toggleLock} disabled={locking}
+            className="btn-ghost"
+            style={locked ? {
+              borderColor: 'rgba(220,107,107,0.25)', color: '#dc6b6b',
+              padding: '7px 14px', fontSize: '12px', gap: '5px'
+            } : { padding: '7px 14px', fontSize: '12px', gap: '5px' }}>
+            {locking
+              ? <span className="w-3 h-3 border rounded-full animate-spin"
+                  style={{ borderColor: 'rgba(242,234,216,0.2)', borderTopColor: 'currentColor' }} />
+              : locked ? <Lock size={12} strokeWidth={2} /> : <Unlock size={12} strokeWidth={2} />}
+            <span className="hidden sm:inline">{locked ? 'Locked' : 'Lock scoring'}</span>
+          </button>
+        </>
+      }
+    >
+      <div className="w-full max-w-4xl mx-auto px-5 py-7">
 
         {/* Greeting */}
         <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="mb-7">
@@ -167,7 +161,7 @@ export default function AdminDashboard() {
           ))}
         </div>
       </div>
-    </div>
+    </SidebarShell>
   );
 }
 

@@ -2,22 +2,23 @@
 
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import Link from 'next/link';
-import { ChevronLeft, Search, Trash2, FileText, Pencil, X, Check } from 'lucide-react';
+import { Search, Trash2, FileText, Pencil, X, Check } from 'lucide-react';
 import api from '@/services/api';
 import { useAuth } from '@/hooks/useAuth';
 import toast from 'react-hot-toast';
 import DocumentViewer from '@/components/DocumentViewer';
 import ConfirmModal from '@/components/ConfirmModal';
+import TeamDetailsModal from '@/components/TeamDetailsModal';
+import SidebarShell, { ADMIN_NAV } from '@/components/SidebarShell';
 
 const EMPTY_FORM = {
   teamName: '', leaderName: '', email: '', institute: '',
   projectTitle: '', problemStatement: '', techStack: '',
-  members: '', prdUrl: '', trdUrl: ''
+  members: '', prdUrl: '', trdUrl: '', pdfUrl: ''
 };
 
 export default function AdminTeams() {
-  const { loading } = useAuth('admin');
+  const { user, loading, logout } = useAuth('admin');
   const [teams, setTeams]       = useState([]);
   const [search, setSearch]     = useState('');
   const [deleting, setDel]      = useState(null);
@@ -26,6 +27,7 @@ export default function AdminTeams() {
   const [saving, setSaving]     = useState(false);
   const [activeDoc, setActiveDoc] = useState(null);
   const [confirmTeam, setConfirmTeam] = useState(null);
+  const [viewTeam, setViewTeam] = useState(null);
 
   useEffect(() => { if (!loading) load(); }, [loading]);
 
@@ -56,7 +58,8 @@ export default function AdminTeams() {
       techStack: team.techStack || '',
       members: (team.members || []).join(', '),
       prdUrl: team.prdUrl || '',
-      trdUrl: team.trdUrl || ''
+      trdUrl: team.trdUrl || '',
+      pdfUrl: team.pdfUrl || ''
     });
     setEditTeam(team);
   };
@@ -84,25 +87,16 @@ export default function AdminTeams() {
   if (loading) return <Loader />;
 
   return (
-    <div className="min-h-screen" style={{ background: 'var(--bg)' }}>
-      <header style={{ background: 'var(--surface)', borderBottom: '1px solid var(--line)' }}
-        className="sticky top-0 z-40 px-5 py-3.5">
-        <div className="max-w-4xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Link href="/admin">
-              <button className="btn-ghost" style={{ padding: '6px 10px', border: 'none', color: 'var(--cream-35)' }}>
-                <ChevronLeft size={16} strokeWidth={1.5} />
-              </button>
-            </Link>
-            <div>
-              <p className="text-sm font-semibold" style={{ color: 'var(--cream)' }}>Teams</p>
-              <p className="text-xs" style={{ color: 'var(--cream-35)' }}>{teams.length} registered</p>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <div className="max-w-4xl mx-auto px-5 py-6">
+    <SidebarShell
+      navItems={ADMIN_NAV}
+      user={user}
+      roleLabel="Admin"
+      onLogout={logout}
+      homeHref="/admin"
+      title="Teams"
+      subtitle={`${teams.length} registered`}
+    >
+      <div className="w-full max-w-4xl mx-auto px-5 py-6">
         <div className="relative mb-5">
           <Search size={13} strokeWidth={1.5} className="absolute left-4 top-1/2 -translate-y-1/2"
             style={{ color: 'var(--cream-35)' }} />
@@ -118,7 +112,9 @@ export default function AdminTeams() {
           <div className="space-y-2">
             {filtered.map((team, i) => (
               <motion.div key={team._id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.04 }} className="card-hi p-4">
+                transition={{ delay: i * 0.04 }}
+                onClick={() => setViewTeam(team)}
+                className="card-hi p-4 cursor-pointer">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1.5 flex-wrap">
@@ -153,7 +149,8 @@ export default function AdminTeams() {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center flex-wrap justify-end gap-1.5 shrink-0"
+                    onClick={e => e.stopPropagation()}>
                     {team.prdUrl && (
                       <button type="button" onClick={() => setActiveDoc({ title: `${team.teamName} — PRD`, url: team.prdUrl })}
                         className="btn-ghost"
@@ -168,11 +165,18 @@ export default function AdminTeams() {
                         <FileText size={11} strokeWidth={1.5} /> TRD
                       </button>
                     )}
-                    <button onClick={() => openEdit(team)} className="btn-ghost"
+                    {team.pdfUrl && (
+                      <button type="button" onClick={() => setActiveDoc({ title: `${team.teamName} — Project PDF`, url: team.pdfUrl })}
+                        className="btn-ghost"
+                        style={{ padding: '6px 10px', fontSize: '11px', gap: '4px' }}>
+                        <FileText size={11} strokeWidth={1.5} /> PDF
+                      </button>
+                    )}
+                    <button type="button" onClick={() => openEdit(team)} className="btn-ghost"
                       style={{ padding: '6px 10px' }}>
                       <Pencil size={12} strokeWidth={1.5} />
                     </button>
-                    <button onClick={() => setConfirmTeam(team)} disabled={deleting === team._id}
+                    <button type="button" onClick={() => setConfirmTeam(team)} disabled={deleting === team._id}
                       className="btn-ghost"
                       style={{ padding: '6px 10px', color: '#dc6b6b', borderColor: 'rgba(220,107,107,0.2)' }}>
                       {deleting === team._id
@@ -255,6 +259,10 @@ export default function AdminTeams() {
                   <input className="field" value={form.trdUrl} placeholder="/uploads/file.pdf"
                     onChange={e => setForm(p => ({ ...p, trdUrl: e.target.value }))} />
                 </Row>
+                <Row label="Project PDF URL" hint="optional">
+                  <input className="field" value={form.pdfUrl} placeholder="/uploads/file.pdf"
+                    onChange={e => setForm(p => ({ ...p, pdfUrl: e.target.value }))} />
+                </Row>
               </div>
 
               {/* Footer */}
@@ -278,6 +286,13 @@ export default function AdminTeams() {
         )}
       </AnimatePresence>
 
+      <TeamDetailsModal
+        team={viewTeam}
+        onClose={() => setViewTeam(null)}
+        onOpenDoc={setActiveDoc}
+        onEdit={(t) => { setViewTeam(null); openEdit(t); }}
+      />
+
       <DocumentViewer doc={activeDoc} onClose={() => setActiveDoc(null)} />
 
       <ConfirmModal
@@ -289,7 +304,7 @@ export default function AdminTeams() {
         onConfirm={del}
         onCancel={() => setConfirmTeam(null)}
       />
-    </div>
+    </SidebarShell>
   );
 }
 

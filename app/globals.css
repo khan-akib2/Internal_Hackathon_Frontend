@@ -20,6 +20,21 @@
 
 html { scroll-behavior: smooth; }
 
+::selection {
+  background: rgba(192, 168, 122, 0.32);
+  color: var(--cream);
+}
+
+::-moz-selection {
+  background: rgba(192, 168, 122, 0.32);
+  color: var(--cream);
+}
+
+.doc-preview ::selection {
+  background: rgba(192, 168, 122, 0.38);
+  color: #171717;
+}
+
 body {
   background: var(--bg);
   color: var(--cream);

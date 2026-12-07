@@ -18,7 +18,7 @@ export default function RegisterPage() {
   const [form, setForm] = useState({
     teamName: '', leaderName: '', email: '', members: '',
     institute: '', projectTitle: '', problemStatement: '', techStack: '',
-    prd: null, trd: null
+    prd: null, trd: null, pdf: null
   });
 
   const u = (f, v) => setForm(p => ({ ...p, [f]: v }));
@@ -45,6 +45,7 @@ export default function RegisterPage() {
       });
       if (form.prd) fd.append('prd', form.prd);
       if (form.trd) fd.append('trd', form.trd);
+      if (form.pdf) fd.append('pdf', form.pdf);
 
       const { data } = await api.post('/teams/register', fd, {
         headers: { 'Content-Type': 'multipart/form-data' }
@@ -207,8 +208,9 @@ export default function RegisterPage() {
                   <SectionHead title="Documents" sub="Optional — Improves evaluation depth" />
                   <FileField label="PRD Document" file={form.prd} set={f => u('prd', f)} />
                   <FileField label="TRD Document" file={form.trd} set={f => u('trd', f)} />
+                  <FileField label="Project PDF (Pitch / Overview)" file={form.pdf} set={f => u('pdf', f)} accept=".pdf" />
                   <p className="text-xs" style={{ color: 'var(--cream-35)' }}>
-                    Accepted formats: PDF, DOC, DOCX — max 10 MB per file.
+                    PRD & TRD accept PDF, DOC, DOCX; Project PDF accepts PDF — max 10 MB per file.
                   </p>
                 </div>
               )}
@@ -259,7 +261,7 @@ function Field({ label, ph, val, set, type = 'text' }) {
   );
 }
 
-function FileField({ label, file, set }) {
+function FileField({ label, file, set, accept = '.pdf,.doc,.docx' }) {
   return (
     <div>
       <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--cream-60)' }}>{label}</label>
@@ -284,7 +286,7 @@ function FileField({ label, file, set }) {
               <Check size={10} strokeWidth={3} style={{ color: 'var(--bg)' }} />
             </div>
           )}
-          <input type="file" accept=".pdf,.doc,.docx" className="hidden"
+          <input type="file" accept={accept} className="hidden"
             onChange={e => set(e.target.files?.[0] || null)} />
         </label>
         {file && (

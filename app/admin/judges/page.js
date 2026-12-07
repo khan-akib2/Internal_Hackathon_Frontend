@@ -2,15 +2,15 @@
 
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import Link from 'next/link';
-import { ChevronLeft, Plus, Trash2, ToggleLeft, ToggleRight, X, Eye, EyeOff } from 'lucide-react';
+import { Plus, Trash2, ToggleLeft, ToggleRight, X, Eye, EyeOff } from 'lucide-react';
 import api from '@/services/api';
 import { useAuth } from '@/hooks/useAuth';
 import toast from 'react-hot-toast';
 import ConfirmModal from '@/components/ConfirmModal';
+import SidebarShell, { ADMIN_NAV } from '@/components/SidebarShell';
 
 export default function AdminJudges() {
-  const { loading } = useAuth('admin');
+  const { user, loading, logout } = useAuth('admin');
   const [judges, setJudges]       = useState([]);
   const [modal, setModal]         = useState(false);
   const [form, setForm]           = useState({ name: '', email: '', password: '' });
@@ -62,29 +62,22 @@ export default function AdminJudges() {
   if (loading) return <Loader />;
 
   return (
-    <div className="min-h-screen" style={{ background: 'var(--bg)' }}>
-      <header style={{ background: 'var(--surface)', borderBottom: '1px solid var(--line)' }}
-        className="sticky top-0 z-40 px-5 py-3.5">
-        <div className="max-w-3xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Link href="/admin">
-              <button className="btn-ghost" style={{ padding: '6px 10px', border: 'none', color: 'var(--cream-35)' }}>
-                <ChevronLeft size={16} strokeWidth={1.5} />
-              </button>
-            </Link>
-            <div>
-              <p className="text-sm font-semibold" style={{ color: 'var(--cream)' }}>Judges</p>
-              <p className="text-xs" style={{ color: 'var(--cream-35)' }}>{judges.length} accounts</p>
-            </div>
-          </div>
-          <button onClick={() => setModal(true)} className="btn-primary"
-            style={{ padding: '9px 18px', fontSize: '13px', gap: '6px' }}>
-            <Plus size={13} strokeWidth={2.5} /> Add Judge
-          </button>
-        </div>
-      </header>
-
-      <div className="max-w-3xl mx-auto px-5 py-6 space-y-2">
+    <SidebarShell
+      navItems={ADMIN_NAV}
+      user={user}
+      roleLabel="Admin"
+      onLogout={logout}
+      homeHref="/admin"
+      title="Judges"
+      subtitle={`${judges.length} accounts`}
+      headerRight={
+        <button onClick={() => setModal(true)} className="btn-primary"
+          style={{ padding: '8px 16px', fontSize: '12px', gap: '6px' }}>
+          <Plus size={13} strokeWidth={2.5} /> Add Judge
+        </button>
+      }
+    >
+      <div className="w-full max-w-3xl mx-auto px-5 py-6 space-y-2">
         {judges.length === 0 && (
           <div className="text-center py-16">
             <p className="text-sm" style={{ color: 'var(--cream-35)' }}>No judges yet</p>
@@ -201,7 +194,7 @@ export default function AdminJudges() {
         onConfirm={remove}
         onCancel={() => setConfirmJudge(null)}
       />
-    </div>
+    </SidebarShell>
   );
 }
 

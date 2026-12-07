@@ -2,12 +2,13 @@
 
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { LogOut, Search, Send, FileText, X, Check, ChevronRight, Save, Users, Clock, ArrowLeft } from 'lucide-react';
+import { Search, Send, FileText, Check, ChevronRight, Save, Users, Clock, ArrowLeft, LayoutDashboard, BarChart3 } from 'lucide-react';
 import api from '@/services/api';
 import { useAuth } from '@/hooks/useAuth';
 import toast from 'react-hot-toast';
-import Logo from '@/components/Logo';
 import DocumentViewer from '@/components/DocumentViewer';
+import TeamDetailsModal from '@/components/TeamDetailsModal';
+import SidebarShell from '@/components/SidebarShell';
 
 const CATEGORIES = [
   { key: 'problemSolving',           label: 'Problem Solving',           max: 20 },
@@ -32,7 +33,7 @@ export default function JudgeDashboard() {
   const [view, setView]           = useState('list'); // 'list' | 'score'
   const [submitting, setSubmitting] = useState(false);
   const [saving, setSaving]       = useState(false);
-  const [detailOpen, setDetailOpen] = useState(false);
+  const [detailTeam, setDetailTeam] = useState(null);
   const [activeDoc, setActiveDoc]   = useState(null);
 
   const total    = CATEGORIES.reduce((s, c) => s + Number(scores[c.key] || 0), 0);
@@ -103,52 +104,108 @@ export default function JudgeDashboard() {
 
   if (loading) return <Loader />;
 
+  const judgeNav = [
+    {
+      label: 'All Teams',
+      icon: LayoutDashboard,
+      active: view === 'list',
+      badge: teams.length,
+      onClick: () => { setView('list'); setSelected(null); }
+    },
+    { href: '/leaderboard', label: 'Leaderboard', icon: BarChart3 }
+  ];
+
+  const renderSidebarTeams = (closeDrawer) => {
+    const pendingTeams = teams.filter(t => !scoredMap[t._id]);
+    const doneTeams = teams.filter(t => scoredMap[t._id]);
+    if (teams.length === 0) return null;
+
+    return (
+      <div className="space-y-4">
+        {pendingTeams.length > 0 && (
+          <div>
+            <p className="px-2 mb-1.5 text-[11px] font-medium uppercase tracking-[0.12em]"
+              style={{ color: 'var(--cream-35)' }}>
+              Pending ({pendingTeams.length})
+            </p>
+            <div className="space-y-0.5">
+              {pendingTeams.map(t => {
+                const isSel = view === 'score' && selected?._id === t._id;
+                return (
+                  <button key={t._id} type="button"
+                    onClick={() => { openTeam(t); closeDrawer?.(); }}
+                    className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-xs transition-colors"
+                    style={isSel
+                      ? { background: 'var(--card)', color: 'var(--cream)', border: '1px solid var(--line-md)' }
+                      : { color: 'var(--cream-60)', border: '1px solid transparent' }}>
+                    <span className="truncate">{t.teamName}</span>
+                    <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: 'var(--accent)' }} />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {doneTeams.length > 0 && (
+          <div>
+            <p className="px-2 mb-1.5 text-[11px] font-medium uppercase tracking-[0.12em]"
+              style={{ color: 'var(--cream-35)' }}>
+              Evaluated ({doneTeams.length})
+            </p>
+            <div className="space-y-0.5">
+              {doneTeams.map(t => (
+                <button key={t._id} type="button"
+                  onClick={() => { setDetailTeam(t); closeDrawer?.(); }}
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-xs transition-colors"
+                  style={{ color: 'var(--cream-35)' }}>
+                  <span className="truncate">{t.teamName}</span>
+                  <span className="mono shrink-0">{scoredMap[t._id]?.totalScore}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
-    <div className="min-h-screen" style={{ background: 'var(--bg)' }}>
-
-      {/* Header */}
-      <header style={{ background: 'var(--surface)', borderBottom: '1px solid var(--line)' }}
-        className="sticky top-0 z-40 px-5 py-3.5">
-        <div className="max-w-3xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            {view === 'score' ? (
-              <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-                onClick={() => { setView('list'); setSelected(null); }}
-                className="flex items-center gap-1.5 text-sm"
-                style={{ color: 'var(--cream-35)' }}>
-                <ArrowLeft size={14} strokeWidth={1.5} />
-              </motion.button>
-            ) : (
-              <Logo size="sm" showText={false} />
-            )}
-            <div>
-              <p className="text-xs" style={{ color: 'var(--cream-35)' }}>Judge</p>
-              <p className="text-sm font-semibold" style={{ color: 'var(--cream)', letterSpacing: '-0.01em' }}>
-                {user?.name}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full"
-              style={{ background: 'var(--card)', border: '1px solid var(--line-md)' }}>
-              <span className="text-xs mono font-medium" style={{ color: 'var(--cream-60)' }}>
-                {scored}/{teams.length}
-              </span>
-              <span className="text-xs" style={{ color: 'var(--cream-35)' }}>evaluated</span>
-            </div>
-            <button onClick={logout} className="btn-ghost" style={{ padding: '7px 12px', fontSize: '12px', gap: '5px' }}>
-              <LogOut size={13} strokeWidth={1.5} /> Sign out
-            </button>
-          </div>
+    <SidebarShell
+      navItems={judgeNav}
+      sidebarExtra={renderSidebarTeams}
+      user={user}
+      roleLabel="Judge"
+      onLogout={logout}
+      homeHref="/judge/dashboard"
+      title={view === 'score' && selected ? selected.teamName : 'Judge Dashboard'}
+      subtitle={view === 'score' && selected ? selected.projectTitle : `${scored} of ${teams.length} evaluated`}
+      headerLeft={
+        view === 'score' ? (
+          <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+            onClick={() => { setView('list'); setSelected(null); }}
+            aria-label="Back to teams"
+            className="btn-ghost shrink-0"
+            style={{ padding: '7px 9px', borderColor: 'var(--line)' }}>
+            <ArrowLeft size={14} strokeWidth={1.5} />
+          </motion.button>
+        ) : null
+      }
+      headerRight={
+        <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full"
+          style={{ background: 'var(--card)', border: '1px solid var(--line-md)' }}>
+          <span className="text-xs mono font-medium" style={{ color: 'var(--cream-60)' }}>
+            {scored}/{teams.length}
+          </span>
+          <span className="text-xs" style={{ color: 'var(--cream-35)' }}>evaluated</span>
         </div>
-      </header>
-
+      }
+    >
       {/* ── LIST VIEW ── */}
       <AnimatePresence mode="wait">
         {view === 'list' && (
           <motion.div key="list" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="max-w-3xl mx-auto px-5 py-6">
+            className="w-full max-w-3xl mx-auto px-5 py-6">
 
             {/* Progress block */}
             <div className="card-hi p-5 mb-5">
@@ -234,7 +291,8 @@ export default function JudgeDashboard() {
                 <div className="space-y-2">
                   {done.map((t, i) => (
                     <TeamRow key={t._id} team={t} index={i} status="done"
-                      score={scoredMap[t._id]?.totalScore} />
+                      score={scoredMap[t._id]?.totalScore}
+                      onClick={() => setDetailTeam(t)} />
                   ))}
                 </div>
               </section>
@@ -252,10 +310,13 @@ export default function JudgeDashboard() {
         {/* ── SCORE VIEW ── */}
         {view === 'score' && selected && (
           <motion.div key="score" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0 }} className="max-w-3xl mx-auto px-5 py-6 pb-28">
+            exit={{ opacity: 0 }} className="w-full max-w-3xl mx-auto px-5 py-6 pb-8">
 
             {/* Team header */}
-            <div className="card-hi p-5 mb-5">
+            <div
+              onClick={() => setDetailTeam(selected)}
+              className="card-hi p-5 mb-5 cursor-pointer"
+            >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex-1 min-w-0">
                   <p className="tag mb-2">{selected.teamId}</p>
@@ -267,15 +328,16 @@ export default function JudgeDashboard() {
                     {selected.projectTitle}
                   </p>
                 </div>
-                <button onClick={() => setDetailOpen(true)} className="btn-ghost"
+                <button type="button" onClick={(e) => { e.stopPropagation(); setDetailTeam(selected); }} className="btn-ghost"
                   style={{ padding: '8px 12px', flexShrink: 0 }}>
                   <FileText size={13} strokeWidth={1.5} /> Details
                 </button>
               </div>
 
               {/* Documents — visible while scoring */}
-              {(selected.prdUrl || selected.trdUrl) && (
-                <div className="flex items-center gap-2 mt-4 pt-4"
+              {(selected.prdUrl || selected.trdUrl || selected.pdfUrl) && (
+                <div className="flex items-center flex-wrap gap-2 mt-4 pt-4"
+                  onClick={e => e.stopPropagation()}
                   style={{ borderTop: '1px solid var(--line)' }}>
                   <span className="text-xs font-medium mr-1" style={{ color: 'var(--cream-35)' }}>Documents</span>
                   {selected.prdUrl && (
@@ -290,6 +352,13 @@ export default function JudgeDashboard() {
                       className="btn-ghost"
                       style={{ fontSize: '12px', padding: '7px 14px', gap: '5px' }}>
                       <FileText size={12} strokeWidth={1.5} /> View TRD
+                    </button>
+                  )}
+                  {selected.pdfUrl && (
+                    <button type="button" onClick={() => setActiveDoc({ title: `${selected.teamName} — Project PDF`, url: selected.pdfUrl })}
+                      className="btn-ghost"
+                      style={{ fontSize: '12px', padding: '7px 14px', gap: '5px' }}>
+                      <FileText size={12} strokeWidth={1.5} /> View PDF
                     </button>
                   )}
                 </div>
@@ -336,8 +405,8 @@ export default function JudgeDashboard() {
       {/* Sticky submit bar */}
       <AnimatePresence>
         {view === 'score' && (
-          <motion.div initial={{ y: 80 }} animate={{ y: 0 }} exit={{ y: 80 }}
-            className="fixed bottom-0 left-0 right-0 px-5 py-4 z-40"
+          <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }}
+            className="sticky bottom-0 mt-auto px-5 py-4 z-20"
             style={{ background: 'var(--surface)', borderTop: '1px solid var(--line)' }}>
             <div className="max-w-3xl mx-auto flex gap-3">
               <button className="btn-ghost" onClick={saveDraft} disabled={saving}
@@ -361,82 +430,15 @@ export default function JudgeDashboard() {
         )}
       </AnimatePresence>
 
-      {/* Detail drawer */}
-      <AnimatePresence>
-        {detailOpen && selected && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
-            style={{ background: 'rgba(0,0,0,0.75)' }} onClick={() => setDetailOpen(false)}>
-            <motion.div initial={{ y: 48, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 48, opacity: 0 }} transition={{ type: 'spring', damping: 28 }}
-              className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-6 max-h-[80vh] overflow-y-auto"
-              style={{ background: 'var(--card)', border: '1px solid var(--line-md)' }}
-              onClick={e => e.stopPropagation()}>
-              <div className="flex items-center justify-between mb-5">
-                <h3 className="font-semibold"
-                  style={{ color: 'var(--cream)', letterSpacing: '-0.02em' }}>{selected.teamName}</h3>
-                <button onClick={() => setDetailOpen(false)} className="btn-ghost"
-                  style={{ padding: '5px 8px', border: 'none', color: 'var(--cream-35)' }}>
-                  <X size={15} strokeWidth={1.5} />
-                </button>
-              </div>
-              <div className="space-y-4">
-                {[
-                  ['Team ID', selected.teamId],
-                  ['Project', selected.projectTitle],
-                  ['Leader', selected.leaderName],
-                  ['Institute', selected.institute],
-                  ['Tech Stack', selected.techStack]
-                ].map(([l, v]) => (
-                  <div key={l} className="flex gap-3">
-                    <span className="text-xs w-20 shrink-0 pt-0.5 font-medium"
-                      style={{ color: 'var(--cream-35)' }}>{l}</span>
-                    <span className="text-sm" style={{ color: 'var(--cream-60)' }}>{v}</span>
-                  </div>
-                ))}
-                <div>
-                  <p className="text-xs font-medium mb-2" style={{ color: 'var(--cream-35)' }}>
-                    Problem Statement
-                  </p>
-                  <p className="text-sm leading-relaxed p-3 rounded-xl"
-                    style={{ background: 'var(--surface)', color: 'var(--cream-60)', border: '1px solid var(--line)' }}>
-                    {selected.problemStatement}
-                  </p>
-                </div>
-                {selected.members?.length > 0 && (
-                  <div>
-                    <p className="text-xs font-medium mb-2" style={{ color: 'var(--cream-35)' }}>Members</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {selected.members.map((m, i) => <span key={i} className="tag">{m}</span>)}
-                    </div>
-                  </div>
-                )}
-                {(selected.prdUrl || selected.trdUrl) && (
-                  <div className="flex gap-3 pt-1">
-                    {selected.prdUrl && (
-                      <button type="button" onClick={() => setActiveDoc({ title: `${selected.teamName} — PRD`, url: selected.prdUrl })}
-                        className="btn-ghost"
-                        style={{ fontSize: '12px', padding: '8px 14px' }}>
-                        <FileText size={12} strokeWidth={1.5} /> PRD
-                      </button>
-                    )}
-                    {selected.trdUrl && (
-                      <button type="button" onClick={() => setActiveDoc({ title: `${selected.teamName} — TRD`, url: selected.trdUrl })}
-                        className="btn-ghost"
-                        style={{ fontSize: '12px', padding: '8px 14px' }}>
-                        <FileText size={12} strokeWidth={1.5} /> TRD
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <TeamDetailsModal
+        team={detailTeam}
+        onClose={() => setDetailTeam(null)}
+        onOpenDoc={setActiveDoc}
+        submittedScore={detailTeam ? scoredMap[detailTeam._id]?.totalScore ?? null : null}
+      />
 
       <DocumentViewer doc={activeDoc} onClose={() => setActiveDoc(null)} />
-    </div>
+    </SidebarShell>
   );
 }
 
@@ -446,14 +448,13 @@ function TeamRow({ team, index, status, score, onClick }) {
   return (
     <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.04 }}
-      onClick={!done ? onClick : undefined}
-      whileHover={!done ? { x: 2 } : {}}
-      className="flex items-center gap-3 px-4 py-3.5 rounded-xl transition-all"
+      onClick={onClick}
+      whileHover={{ x: 2 }}
+      className="flex items-center gap-3 px-4 py-3.5 rounded-xl transition-all cursor-pointer"
       style={{
         background: done ? 'var(--surface)' : 'var(--card)',
         border: `1px solid ${done ? 'var(--line)' : 'var(--line-md)'}`,
-        cursor: done ? 'default' : 'pointer',
-        opacity: done ? 0.55 : 1
+        opacity: done ? 0.65 : 1
       }}>
       {/* Status dot */}
       <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0"

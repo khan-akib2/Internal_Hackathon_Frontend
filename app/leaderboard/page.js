@@ -3,22 +3,47 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
-import { RefreshCw, Home } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import Cookies from 'js-cookie';
+import { RefreshCw, Home, LayoutDashboard, BarChart3 } from 'lucide-react';
 import api from '@/services/api';
 import Logo from '@/components/Logo';
+import SidebarShell, { ADMIN_NAV } from '@/components/SidebarShell';
+
+const JUDGE_NAV = [
+  { href: '/judge/dashboard', label: 'All Teams',   icon: LayoutDashboard },
+  { href: '/leaderboard',     label: 'Leaderboard', icon: BarChart3 }
+];
 
 export default function Leaderboard() {
+  const router = useRouter();
   const [data, setData]         = useState(null);
   const [loading, setLoading]   = useState(true);
   const [refreshing, setRef]    = useState(false);
   const [tab, setTab]           = useState('rankings');
   const [updated, setUpdated]   = useState(null);
+  const [session, setSession]   = useState(null);
 
   useEffect(() => {
+    const token = Cookies.get('token');
+    const role = Cookies.get('role');
+    if (token && (role === 'admin' || role === 'judge')) {
+      let user = null;
+      try { user = JSON.parse(Cookies.get('user') || 'null'); } catch {}
+      setSession({ role, user });
+    }
     load();
     const t = setInterval(() => load(true), 30000);
     return () => clearInterval(t);
   }, []);
+
+  const logout = () => {
+    Cookies.remove('token');
+    Cookies.remove('role');
+    Cookies.remove('user');
+    setSession(null);
+    router.push('/');
+  };
 
   const load = async (silent = false) => {
     if (silent) setRef(true); else setLoading(true);
@@ -29,92 +54,76 @@ export default function Leaderboard() {
     } catch {} finally { setLoading(false); setRef(false); }
   };
 
-  return (
-    <div className="min-h-screen" style={{ background: 'var(--bg)' }}>
+  const showStandings = Boolean(data?.published || data?.preview);
 
-      {/* Top rule */}
-      <div className="h-px w-full" style={{ background: 'var(--line-hi)' }} />
-
-      <header className="px-5 py-4" style={{ borderBottom: '1px solid var(--line)' }}>
-        <div className="max-w-2xl mx-auto flex items-center justify-between">
-          <div>
-            <Logo size="sm" showText />
-            <p className="text-xs mt-1" style={{ color: 'var(--cream-35)' }}>
-              Live Leaderboard{updated ? ` — Updated ${updated.toLocaleTimeString()}` : ''}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button onClick={() => load(true)} disabled={refreshing} className="btn-ghost"
-              style={{ padding: '7px 10px' }}>
-              <RefreshCw size={13} strokeWidth={1.5} className={refreshing ? 'animate-spin' : ''} />
-            </button>
-            <Link href="/">
-              <button className="btn-ghost" style={{ padding: '7px 10px' }}>
-                <Home size={13} strokeWidth={1.5} />
-              </button>
-            </Link>
-          </div>
+  const body = (
+    <div className="w-full max-w-2xl mx-auto px-5 py-5">
+      {loading ? (
+        <div className="flex items-center justify-center py-20">
+          <div className="w-7 h-7 border rounded-full animate-spin"
+            style={{ borderColor: 'var(--line-md)', borderTopColor: 'var(--cream)' }} />
         </div>
-      </header>
-
-      <div className="max-w-2xl mx-auto px-5 py-5">
-
-        {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="w-7 h-7 border rounded-full animate-spin"
-              style={{ borderColor: 'var(--line-md)', borderTopColor: 'var(--cream)' }} />
-          </div>
-        ) : !data?.published ? (
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="card-hi p-7 sm:p-9 my-6"
+      ) : !showStandings ? (
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="card-hi p-7 sm:p-9 my-6"
+        >
+          <p
+            className="text-xs font-medium uppercase tracking-[0.18em] mb-4"
+            style={{ color: 'var(--accent)' }}
           >
-            <p
-              className="text-xs font-medium uppercase tracking-[0.18em] mb-4"
-              style={{ color: 'var(--accent)' }}
+            Results Pending
+          </p>
+
+          <h2
+            className="font-medium leading-snug mb-3"
+            style={{ fontSize: '1.25rem', color: 'var(--cream)', letterSpacing: '-0.02em' }}
+          >
+            Hold your horses, code wizards — the trophies are still getting polished.
+          </h2>
+
+          <p className="text-sm leading-relaxed mb-6" style={{ color: 'var(--cream-60)' }}>
+            Our judges are busy arguing over semicolons, counting caffeine cups, and figuring out who broke production in the coolest way.
+            The scoreboard will appear here as soon as the admin publishes the results.
+          </p>
+
+          <div className="divider mb-4" />
+
+          <p className="text-xs" style={{ color: 'var(--cream-35)' }}>
+            Good code takes time — legendary rankings take just a little longer. Checking every 30s automatically.
+          </p>
+        </motion.div>
+      ) : (
+        <>
+          {data?.preview && (
+            <div
+              className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl mb-4 text-xs"
+              style={{ background: 'var(--surface)', border: '1px solid var(--line-md)', color: 'var(--cream-60)' }}
             >
-              Results Pending
-            </p>
-
-            <h2
-              className="font-medium leading-snug mb-3"
-              style={{ fontSize: '1.25rem', color: 'var(--cream)', letterSpacing: '-0.02em' }}
-            >
-              Hold your horses, code wizards — the trophies are still getting polished.
-            </h2>
-
-            <p className="text-sm leading-relaxed mb-6" style={{ color: 'var(--cream-60)' }}>
-              Our judges are busy arguing over semicolons, counting caffeine cups, and figuring out who broke production in the coolest way.
-              The scoreboard will appear here as soon as the admin publishes the results.
-            </p>
-
-            <div className="divider mb-4" />
-
-            <p className="text-xs" style={{ color: 'var(--cream-35)' }}>
-              Good code takes time — legendary rankings take just a little longer. Checking every 30s automatically.
-            </p>
-          </motion.div>
-        ) : (
-          <>
-            {/* Tabs */}
-            <div className="flex gap-1 p-1 rounded-xl mb-5"
-              style={{ background: 'var(--surface)', border: '1px solid var(--line)' }}>
-              {[
-                { key: 'rankings', label: 'Rankings' },
-                { key: 'awards',   label: 'Awards'   }
-              ].map(({ key, label }) => (
-                <button key={key} onClick={() => setTab(key)}
-                  className="flex-1 py-2.5 rounded-lg text-sm font-medium transition-all duration-200"
-                  style={tab === key ? {
-                    background: 'var(--cream)', color: 'var(--bg)'
-                  } : { color: 'var(--cream-35)' }}>
-                  {label}
-                </button>
-              ))}
+              <span>Preview mode — hidden from public audience until published</span>
+              <span className="tag shrink-0" style={{ color: 'var(--accent)' }}>Draft</span>
             </div>
+          )}
 
-            {data.rankings.length === 0 ? (
+          {/* Tabs */}
+          <div className="flex gap-1 p-1 rounded-xl mb-5"
+            style={{ background: 'var(--surface)', border: '1px solid var(--line)' }}>
+            {[
+              { key: 'rankings', label: 'Rankings' },
+              { key: 'awards',   label: 'Awards'   }
+            ].map(({ key, label }) => (
+              <button key={key} onClick={() => setTab(key)}
+                className="flex-1 py-2.5 rounded-lg text-sm font-medium transition-all duration-200"
+                style={tab === key ? {
+                  background: 'var(--cream)', color: 'var(--bg)'
+                } : { color: 'var(--cream-35)' }}>
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {data.rankings.length === 0 ? (
               <div className="text-center py-20">
                 <p className="text-sm font-medium mb-1" style={{ color: 'var(--cream-35)' }}>
                   No results yet
@@ -245,10 +254,64 @@ export default function Leaderboard() {
               </motion.div>
             )}
               </AnimatePresence>
-            )}
-          </>
-        )}
-      </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+
+  if (session) {
+    const isAdmin = session.role === 'admin';
+    const backHref = isAdmin ? '/admin' : '/judge/dashboard';
+    return (
+      <SidebarShell
+        navItems={isAdmin ? ADMIN_NAV : JUDGE_NAV}
+        user={session.user}
+        roleLabel={isAdmin ? 'Admin' : 'Judge'}
+        onLogout={logout}
+        homeHref={backHref}
+        title="Leaderboard"
+        subtitle={updated ? `Updated ${updated.toLocaleTimeString()}` : undefined}
+        headerRight={
+          <button onClick={() => load(true)} disabled={refreshing} className="btn-ghost"
+            style={{ padding: '6px 10px', fontSize: '12px', gap: '5px' }}>
+            <RefreshCw size={12} strokeWidth={1.5} className={refreshing ? 'animate-spin' : ''} />
+            <span className="hidden sm:inline">Refresh</span>
+          </button>
+        }
+      >
+        {body}
+      </SidebarShell>
+    );
+  }
+
+  return (
+    <div className="min-h-screen" style={{ background: 'var(--bg)' }}>
+      <div className="h-px w-full" style={{ background: 'var(--line-hi)' }} />
+
+      <header className="px-5 py-4" style={{ borderBottom: '1px solid var(--line)' }}>
+        <div className="max-w-2xl mx-auto flex items-center justify-between">
+          <div>
+            <Logo size="sm" showText />
+            <p className="text-xs mt-1" style={{ color: 'var(--cream-35)' }}>
+              Live Leaderboard{updated ? ` — Updated ${updated.toLocaleTimeString()}` : ''}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={() => load(true)} disabled={refreshing} className="btn-ghost"
+              style={{ padding: '7px 10px' }}>
+              <RefreshCw size={13} strokeWidth={1.5} className={refreshing ? 'animate-spin' : ''} />
+            </button>
+            <Link href="/">
+              <button className="btn-ghost" style={{ padding: '7px 10px' }}>
+                <Home size={13} strokeWidth={1.5} />
+              </button>
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {body}
     </div>
   );
 }
