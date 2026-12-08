@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
-import { Upload, ChevronLeft, ArrowRight, Check, Loader2, Copy, X } from 'lucide-react';
+import { Upload, ChevronLeft, ArrowRight, Check, Loader2, Copy, X, Lock } from 'lucide-react';
 import api from '@/services/api';
 import toast from 'react-hot-toast';
 import Logo from '@/components/Logo';
@@ -15,6 +15,15 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [teamInfo, setTeamInfo] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [registrationOpen, setRegistrationOpen] = useState(true);
+  const [checkingStatus, setCheckingStatus] = useState(true);
+
+  useEffect(() => {
+    api.get('/teams/registration-status')
+      .then(({ data }) => setRegistrationOpen(data.registrationOpen !== false))
+      .catch(() => {})
+      .finally(() => setCheckingStatus(false));
+  }, []);
   const [form, setForm] = useState({
     teamName: '', leaderName: '', email: '', members: '',
     institute: '', projectTitle: '', problemStatement: '', techStack: '',
@@ -63,6 +72,42 @@ export default function RegisterPage() {
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
+
+  /* ── Checking registration status ── */
+  if (checkingStatus) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6" style={{ background: 'var(--bg)' }}>
+        <Loader2 size={24} className="animate-spin" style={{ color: 'var(--cream-35)' }} />
+      </div>
+    );
+  }
+
+  /* ── Registration closed state ── */
+  if (!registrationOpen) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6" style={{ background: 'var(--bg)' }}>
+        <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }}
+          className="w-full max-w-sm">
+          <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-8"
+            style={{ background: 'rgba(220,107,107,0.1)', border: '1px solid rgba(220,107,107,0.25)' }}>
+            <Lock size={18} strokeWidth={2} style={{ color: '#dc6b6b' }} />
+          </div>
+
+          <h2 className="font-semibold mb-2"
+            style={{ fontSize: '1.8rem', color: 'var(--cream)', letterSpacing: '-0.03em' }}>
+            Registration Closed
+          </h2>
+          <p className="text-sm mb-8" style={{ color: 'var(--cream-35)' }}>
+            Team registration is currently closed by the organizers. Please check back later or contact the event admin.
+          </p>
+
+          <Link href="/">
+            <button className="btn-primary w-full">Return to Home</button>
+          </Link>
+        </motion.div>
+      </div>
+    );
+  }
 
   /* ── Success state ── */
   if (teamInfo) {

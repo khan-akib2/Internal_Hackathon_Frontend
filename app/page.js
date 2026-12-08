@@ -16,11 +16,15 @@ export default function HomePage() {
   const [form, setForm]       = useState({ email: '', password: '' });
   const [showPwd, setShowPwd] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [registrationOpen, setRegistrationOpen] = useState(true);
 
   useEffect(() => {
     const token = Cookies.get('token');
     const r     = Cookies.get('role');
     if (token && r) router.push(r === 'admin' ? '/admin' : '/judge/dashboard');
+    api.get('/teams/registration-status')
+      .then(({ data }) => setRegistrationOpen(data.registrationOpen !== false))
+      .catch(() => {});
   }, []);
 
   const handleLogin = async (e) => {
@@ -193,12 +197,18 @@ export default function HomePage() {
           <div className="mt-6 pt-6 space-y-3" style={{ borderTop: '1px solid var(--line)' }}>
             <div className="flex items-center justify-between text-sm">
               <span style={{ color: 'var(--cream-35)' }}>Participating team?</span>
-              <Link href="/register">
-                <span className="font-medium cursor-pointer hover:opacity-70 transition-opacity"
-                  style={{ color: 'var(--cream)' }}>
-                  Register here
+              {registrationOpen ? (
+                <Link href="/register">
+                  <span className="font-medium cursor-pointer hover:opacity-70 transition-opacity"
+                    style={{ color: 'var(--cream)' }}>
+                    Register here
+                  </span>
+                </Link>
+              ) : (
+                <span className="font-medium" style={{ color: 'var(--cream-35)' }}>
+                  Registration closed
                 </span>
-              </Link>
+              )}
             </div>
             <div className="flex items-center justify-between text-sm">
               <span style={{ color: 'var(--cream-35)' }}>Public standings</span>

@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
-import { Users, Star, Trophy, BarChart3, Lock, Unlock, ArrowRight, Activity, Eye, EyeOff } from 'lucide-react';
+import { Users, Star, Trophy, BarChart3, Lock, Unlock, ArrowRight, Activity, Eye, EyeOff, UserPlus, UserX } from 'lucide-react';
 import api from '@/services/api';
 import { useAuth } from '@/hooks/useAuth';
 import toast from 'react-hot-toast';
@@ -16,6 +16,8 @@ export default function AdminDashboard() {
   const [locking, setLocking] = useState(false);
   const [published, setPublished] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [registrationOpen, setRegistrationOpen] = useState(true);
+  const [togglingReg, setTogglingReg] = useState(false);
 
   useEffect(() => { if (!loading && user) load(); }, [loading]);
 
@@ -25,6 +27,7 @@ export default function AdminDashboard() {
       setStats(a.data);
       setLocked(s.data.scoringLocked);
       setPublished(Boolean(s.data.leaderboardPublished));
+      setRegistrationOpen(s.data.registrationOpen !== false);
     } catch { toast.error('Failed to load'); }
   };
 
@@ -46,6 +49,15 @@ export default function AdminDashboard() {
     } catch { toast.error('Failed'); } finally { setPublishing(false); }
   };
 
+  const toggleRegistration = async () => {
+    setTogglingReg(true);
+    try {
+      const { data } = await api.post('/admin/toggle-registration');
+      setRegistrationOpen(data.registrationOpen);
+      toast.success(data.registrationOpen ? 'Registration opened' : 'Registration closed');
+    } catch { toast.error('Failed'); } finally { setTogglingReg(false); }
+  };
+
   const navItems = [
     { href: '/admin/teams',   label: 'Teams',          sub: 'Manage registered teams',    icon: Users,     count: stats.teams },
     { href: '/admin/judges',  label: 'Judges',         sub: 'Manage judge accounts',      icon: Star,      count: stats.judges },
@@ -65,6 +77,18 @@ export default function AdminDashboard() {
       title="Admin Overview"
       headerRight={
         <>
+          <button onClick={toggleRegistration} disabled={togglingReg}
+            className="btn-ghost"
+            style={!registrationOpen ? {
+              borderColor: 'rgba(220,107,107,0.25)', color: '#dc6b6b',
+              padding: '7px 14px', fontSize: '12px', gap: '5px'
+            } : { padding: '7px 14px', fontSize: '12px', gap: '5px' }}>
+            {togglingReg
+              ? <span className="w-3 h-3 border rounded-full animate-spin"
+                  style={{ borderColor: 'rgba(242,234,216,0.2)', borderTopColor: 'currentColor' }} />
+              : registrationOpen ? <UserPlus size={12} strokeWidth={2} /> : <UserX size={12} strokeWidth={2} />}
+            <span className="hidden sm:inline">{registrationOpen ? 'Close registration' : 'Open registration'}</span>
+          </button>
           <button onClick={togglePublish} disabled={publishing}
             className={published ? 'btn-primary' : 'btn-ghost'}
             style={{ padding: '7px 14px', fontSize: '12px', gap: '5px' }}>
@@ -101,7 +125,7 @@ export default function AdminDashboard() {
             <span className="w-1.5 h-1.5 rounded-full"
               style={{ background: locked ? '#dc6b6b' : '#7fb47a', display: 'inline-block' }} />
             <p className="text-xs" style={{ color: 'var(--cream-35)' }}>
-              {locked ? 'Scoring is currently locked' : 'Scoring is open'} · {published ? 'Leaderboard live' : 'Leaderboard hidden'}
+              {locked ? 'Scoring is currently locked' : 'Scoring is open'} · {published ? 'Leaderboard live' : 'Leaderboard hidden'} · {registrationOpen ? 'Registration open' : 'Registration closed'}
             </p>
           </div>
         </motion.div>
