@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Trash2, FileText, Pencil, X, Check } from 'lucide-react';
+import { Search, Trash2, FileText, Pencil, X, Check, Upload } from 'lucide-react';
 import api from '@/services/api';
 import { useAuth } from '@/hooks/useAuth';
 import toast from 'react-hot-toast';
@@ -14,7 +14,8 @@ import SidebarShell, { ADMIN_NAV } from '@/components/SidebarShell';
 const EMPTY_FORM = {
   teamName: '', leaderName: '', email: '', institute: '',
   projectTitle: '', problemStatement: '', techStack: '',
-  members: '', prdUrl: '', trdUrl: '', pdfUrl: ''
+  members: '', prdUrl: '', trdUrl: '', pdfUrl: '',
+  prd: null, trd: null, pdf: null
 };
 
 export default function AdminTeams() {
@@ -101,7 +102,10 @@ export default function AdminTeams() {
       members: (team.members || []).join(', '),
       prdUrl: team.prdUrl || '',
       trdUrl: team.trdUrl || '',
-      pdfUrl: team.pdfUrl || ''
+      pdfUrl: team.pdfUrl || '',
+      prd: null,
+      trd: null,
+      pdf: null
     });
     setEditTeam(team);
   };
@@ -109,9 +113,24 @@ export default function AdminTeams() {
   const closeEdit = () => { setEditTeam(null); setForm(EMPTY_FORM); };
 
   const save = async () => {
+    const totalNewSize = (form.prd?.size || 0) + (form.trd?.size || 0) + (form.pdf?.size || 0);
+    if (totalNewSize > 40 * 1024 * 1024) {
+      return toast.error('Total combined size of uploaded documents must not exceed 40 MB');
+    }
     setSaving(true);
     try {
-      const { data } = await api.put(`/teams/${editTeam._id}`, form);
+      const fd = new FormData();
+      ['teamName', 'leaderName', 'email', 'institute', 'projectTitle', 'problemStatement', 'techStack', 'members'].forEach(k => {
+        fd.append(k, form[k] ?? '');
+      });
+      if (form.prd) fd.append('prd', form.prd);
+      if (form.trd) fd.append('trd', form.trd);
+      if (form.pdf) fd.append('pdf', form.pdf);
+
+      const { data } = await api.put(`/teams/${editTeam._id}`, fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 180000
+      });
       setTeams(p => p.map(t => t._id === data._id ? data : t));
       toast.success('Team updated');
       closeEdit();
@@ -341,17 +360,29 @@ export default function AdminTeams() {
                     onChange={e => setForm(p => ({ ...p, problemStatement: e.target.value }))}
                     style={{ resize: 'vertical', minHeight: '72px' }} />
                 </Row>
-                <Row label="PRD URL" hint="optional">
-                  <input className="field" value={form.prdUrl} placeholder="/uploads/file.pdf"
-                    onChange={e => setForm(p => ({ ...p, prdUrl: e.target.value }))} />
+                <Row label="PRD Document" hint="optional — PDF, DOC, DOCX">
+                  <EditFileField
+                    file={form.prd}
+                    existingUrl={form.prdUrl}
+                    accept=".pdf,.doc,.docx"
+                    onChange={f => setForm(p => ({ ...p, prd: f }))}
+                  />
                 </Row>
-                <Row label="TRD URL" hint="optional">
-                  <input className="field" value={form.trdUrl} placeholder="/uploads/file.pdf"
-                    onChange={e => setForm(p => ({ ...p, trdUrl: e.target.value }))} />
+                <Row label="TRD Document" hint="optional — PDF, DOC, DOCX">
+                  <EditFileField
+                    file={form.trd}
+                    existingUrl={form.trdUrl}
+                    accept=".pdf,.doc,.docx"
+                    onChange={f => setForm(p => ({ ...p, trd: f }))}
+                  />
                 </Row>
-                <Row label="Project PDF URL" hint="optional">
-                  <input className="field" value={form.pdfUrl} placeholder="/uploads/file.pdf"
-                    onChange={e => setForm(p => ({ ...p, pdfUrl: e.target.value }))} />
+                <Row label="Project PDF" hint="optional — PDF only">
+                  <EditFileField
+                    file={form.pdf}
+                    existingUrl={form.pdfUrl}
+                    accept=".pdf"
+                    onChange={f => setForm(p => ({ ...p, pdf: f }))}
+                  />
                 </Row>
               </div>
 
@@ -405,6 +436,40 @@ export default function AdminTeams() {
         onCancel={() => setConfirmBulk(false)}
       />
     </SidebarShell>
+  );
+}
+
+function EditFileField({ file, existingUrl, accept, onChange }) {
+  const existingName = existingUrl ? existingUrl.split('/').pop() : '';
+  return (
+    <label className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl cursor-pointer transition-colors"
+      style={{ background: 'var(--bg)', border: '1px dashed var(--line-md)' }}>
+      <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+        style={{ background: 'var(--hover)' }}>
+        <Upload size={13} strokeWidth={1.75} style={{ color: 'var(--cream-60)' }} />
+      </div>
+      <div className="flex-1 min-w-0">
+        {file ? (
+          <p className="text-xs font-medium truncate" style={{ color: 'var(--cream)' }}>{file.name}</p>
+        ) : existingName ? (
+          <p className="text-xs truncate" style={{ color: 'var(--cream-60)' }}>
+            Current: <span className="mono">{existingName}</span> (click to replace)
+          </p>
+        ) : (
+          <p className="text-xs" style={{ color: 'var(--cream-35)' }}>Click to upload file</p>
+        )}
+      </div>
+      {file && (
+        <button type="button"
+          onClick={e => { e.preventDefault(); onChange(null); }}
+          className="p-1 rounded-md hover:opacity-80 shrink-0"
+          style={{ color: 'var(--cream-35)' }}>
+          <X size={13} />
+        </button>
+      )}
+      <input type="file" accept={accept} className="hidden"
+        onChange={e => onChange(e.target.files?.[0] || null)} />
+    </label>
   );
 }
 
