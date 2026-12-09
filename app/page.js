@@ -75,7 +75,7 @@ export default function HomePage() {
               transition={{ delay: 0.1 }}
               className="text-xs font-medium uppercase tracking-[0.2em] mb-5"
               style={{ color: 'var(--accent)' }}>
-              Judging Management System
+              NexHack2.0 · Hackathon 2026
             </motion.p>
 
             <motion.h1 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}

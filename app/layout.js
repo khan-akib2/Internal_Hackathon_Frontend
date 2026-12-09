@@ -2,8 +2,36 @@ import './globals.css';
 import { Toaster } from 'react-hot-toast';
 
 export const metadata = {
-  title: 'NIT-CoDeX2.0 Hackathon 2026 — Judging Platform',
-  description: 'Official judging and scoring platform for NIT-CoDeX2.0 Hackathon 2026'
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://nexhack.nexcoreinstitute.org'),
+  title: 'NexHack2.0 — Hackathon 2026',
+  description: 'NexHack2.0 Hackathon 2026 — Team registration, project submissions, and live standings.',
+  icons: {
+    icon: [
+      { url: '/icon.svg', type: 'image/svg+xml' },
+      { url: '/favicon.ico' }
+    ],
+    apple: '/og-image.png'
+  },
+  openGraph: {
+    title: 'NexHack2.0 — Hackathon 2026',
+    description: 'NexHack2.0 Hackathon 2026 — Team registration, project submissions, and live standings.',
+    siteName: 'NexHack2.0',
+    type: 'website',
+    images: [
+      {
+        url: '/og-image.png',
+        width: 512,
+        height: 512,
+        alt: 'NexHack2.0 Hackathon 2026'
+      }
+    ]
+  },
+  twitter: {
+    card: 'summary',
+    title: 'NexHack2.0 — Hackathon 2026',
+    description: 'NexHack2.0 Hackathon 2026 — Team registration, project submissions, and live standings.',
+    images: ['/og-image.png']
+  }
 };
 
 export default function RootLayout({ children }) {
