@@ -115,10 +115,10 @@ export default function AdminTeams() {
                 transition={{ delay: i * 0.04 }}
                 onClick={() => setViewTeam(team)}
                 className="card-hi p-4 cursor-pointer">
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                      <span className="tag">{team.teamId}</span>
+                      <span className="tag shrink-0 whitespace-nowrap">{team.teamId}</span>
                     </div>
                     <p className="font-semibold text-sm mb-0.5" style={{ color: 'var(--cream)' }}>
                       {team.teamName}
@@ -127,13 +127,13 @@ export default function AdminTeams() {
                       {team.projectTitle}
                     </p>
 
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2.5 text-xs"
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2.5 text-xs"
                       style={{ color: 'var(--cream-35)' }}>
                       <span>{team.leaderName}</span>
                       <span style={{ color: 'var(--line-hi)' }}>·</span>
                       <span>{team.institute}</span>
                       <span style={{ color: 'var(--line-hi)' }}>·</span>
-                      <span>{team.email}</span>
+                      <span className="break-all">{team.email}</span>
                     </div>
 
                     {team.techStack && (
@@ -149,7 +149,8 @@ export default function AdminTeams() {
                     )}
                   </div>
 
-                  <div className="flex items-center flex-wrap justify-end gap-1.5 shrink-0"
+                  <div className="flex items-center flex-wrap sm:justify-end gap-1.5 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 w-full sm:w-auto"
+                    style={{ borderColor: 'var(--line)' }}
                     onClick={e => e.stopPropagation()}>
                     {team.prdUrl && (
                       <button type="button" onClick={() => setActiveDoc({ title: `${team.teamName} — PRD`, url: team.prdUrl })}
