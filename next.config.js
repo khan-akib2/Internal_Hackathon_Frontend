@@ -6,6 +6,9 @@ const backendUrl = process.env.BACKEND_URL ||
 
 const nextConfig = {
   images: { remotePatterns: [] },
+  experimental: {
+    proxyClientMaxBodySize: '45mb'
+  },
   compiler: {
     removeConsole: process.env.NODE_ENV === 'production'
   },

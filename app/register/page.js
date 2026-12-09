@@ -49,6 +49,10 @@ export default function RegisterPage() {
     if (!form.prd || !form.trd || !form.pdf) {
       return toast.error('Please upload all required documents (PRD, TRD, and Project PDF)');
     }
+    const totalSize = (form.prd?.size || 0) + (form.trd?.size || 0) + (form.pdf?.size || 0);
+    if (totalSize > 40 * 1024 * 1024) {
+      return toast.error('Total combined size of all 3 documents must not exceed 40 MB');
+    }
     setLoading(true);
     try {
       const fd = new FormData();
@@ -259,7 +263,7 @@ export default function RegisterPage() {
                   <FileField label="TRD Document *" file={form.trd} set={f => u('trd', f)} />
                   <FileField label="Project PDF (Pitch / Overview) *" file={form.pdf} set={f => u('pdf', f)} accept=".pdf" />
                   <p className="text-xs" style={{ color: 'var(--cream-35)' }}>
-                    PRD & TRD accept PDF, DOC, DOCX; Project PDF accepts PDF — max 40 MB per file.
+                    PRD & TRD accept PDF, DOC, DOCX; Project PDF accepts PDF — max 40 MB combined across all files.
                   </p>
                 </div>
               )}
