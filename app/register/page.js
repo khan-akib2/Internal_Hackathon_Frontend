@@ -46,6 +46,9 @@ export default function RegisterPage() {
   };
 
   const submit = async () => {
+    if (!form.prd || !form.trd || !form.pdf) {
+      return toast.error('Please upload all required documents (PRD, TRD, and Project PDF)');
+    }
     setLoading(true);
     try {
       const fd = new FormData();
@@ -57,7 +60,8 @@ export default function RegisterPage() {
       if (form.pdf) fd.append('pdf', form.pdf);
 
       const { data } = await api.post('/teams/register', fd, {
-        headers: { 'Content-Type': 'multipart/form-data' }
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 180000
       });
       setTeamInfo(data.team);
     } catch (err) {
@@ -250,12 +254,12 @@ export default function RegisterPage() {
 
               {step === 2 && (
                 <div className="space-y-4">
-                  <SectionHead title="Documents" sub="Optional — Improves evaluation depth" />
-                  <FileField label="PRD Document" file={form.prd} set={f => u('prd', f)} />
-                  <FileField label="TRD Document" file={form.trd} set={f => u('trd', f)} />
-                  <FileField label="Project PDF (Pitch / Overview)" file={form.pdf} set={f => u('pdf', f)} accept=".pdf" />
+                  <SectionHead title="Documents" sub="Required — Upload all 3 documents" />
+                  <FileField label="PRD Document *" file={form.prd} set={f => u('prd', f)} />
+                  <FileField label="TRD Document *" file={form.trd} set={f => u('trd', f)} />
+                  <FileField label="Project PDF (Pitch / Overview) *" file={form.pdf} set={f => u('pdf', f)} accept=".pdf" />
                   <p className="text-xs" style={{ color: 'var(--cream-35)' }}>
-                    PRD & TRD accept PDF, DOC, DOCX; Project PDF accepts PDF — max 10 MB per file.
+                    PRD & TRD accept PDF, DOC, DOCX; Project PDF accepts PDF — max 40 MB per file.
                   </p>
                 </div>
               )}
