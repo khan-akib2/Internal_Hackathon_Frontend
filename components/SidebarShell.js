@@ -13,16 +13,18 @@ import {
   Users,
   Star,
   Trophy,
-  BarChart3
+  BarChart3,
+  SlidersHorizontal
 } from 'lucide-react';
 import Logo from '@/components/Logo';
 
 export const ADMIN_NAV = [
-  { href: '/admin',         label: 'Overview',    icon: LayoutDashboard },
-  { href: '/admin/teams',   label: 'Teams',       icon: Users },
-  { href: '/admin/judges',  label: 'Judges',      icon: Star },
-  { href: '/admin/results', label: 'Results',     icon: Trophy },
-  { href: '/leaderboard',   label: 'Leaderboard', icon: BarChart3 }
+  { href: '/admin',          label: 'Overview',         icon: LayoutDashboard },
+  { href: '/admin/teams',    label: 'Teams',            icon: Users },
+  { href: '/admin/judges',   label: 'Judges',           icon: Star },
+  { href: '/admin/results',  label: 'Results',          icon: Trophy },
+  { href: '/admin/settings', label: 'Scoring & Awards', icon: SlidersHorizontal },
+  { href: '/leaderboard',    label: 'Leaderboard',      icon: BarChart3 }
 ];
 
 function SidebarContent({

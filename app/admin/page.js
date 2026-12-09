@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
-import { Users, Star, Trophy, BarChart3, Lock, Unlock, ArrowRight, Activity, Eye, EyeOff, UserPlus, UserX } from 'lucide-react';
+import { Users, Star, Trophy, BarChart3, Lock, Unlock, ArrowRight, Activity, Eye, EyeOff, UserPlus, UserX, SlidersHorizontal } from 'lucide-react';
 import api from '@/services/api';
 import { useAuth } from '@/hooks/useAuth';
 import toast from 'react-hot-toast';
@@ -11,7 +11,7 @@ import SidebarShell, { ADMIN_NAV } from '@/components/SidebarShell';
 
 export default function AdminDashboard() {
   const { user, loading, logout } = useAuth('admin');
-  const [stats, setStats]   = useState({ teams: 0, judges: 0, scores: 0, avgScore: 0 });
+  const [stats, setStats]   = useState({ teams: 0, judges: 0, scores: 0, avgScore: 0, maxScore: 100 });
   const [locked, setLocked] = useState(false);
   const [locking, setLocking] = useState(false);
   const [published, setPublished] = useState(false);
@@ -59,10 +59,11 @@ export default function AdminDashboard() {
   };
 
   const navItems = [
-    { href: '/admin/teams',   label: 'Teams',          sub: 'Manage registered teams',    icon: Users,     count: stats.teams },
-    { href: '/admin/judges',  label: 'Judges',         sub: 'Manage judge accounts',      icon: Star,      count: stats.judges },
-    { href: '/admin/results', label: 'Results',        sub: 'Rankings and award winners', icon: Trophy,    count: null },
-    { href: '/leaderboard',   label: 'Live Leaderboard', sub: published ? 'Publicly visible' : 'Hidden until published', icon: BarChart3, count: null }
+    { href: '/admin/teams',    label: 'Teams',            sub: 'Manage registered teams',    icon: Users,             count: stats.teams },
+    { href: '/admin/judges',   label: 'Judges',           sub: 'Manage judge accounts',      icon: Star,              count: stats.judges },
+    { href: '/admin/results',  label: 'Results',          sub: 'Rankings and award winners', icon: Trophy,            count: null },
+    { href: '/admin/settings', label: 'Scoring & Awards', sub: 'Marks & award categories',   icon: SlidersHorizontal, count: null },
+    { href: '/leaderboard',    label: 'Live Leaderboard', sub: published ? 'Publicly visible' : 'Hidden until published', icon: BarChart3, count: null }
   ];
 
   if (loading) return <Loader />;
@@ -136,7 +137,7 @@ export default function AdminDashboard() {
             { label: 'Teams',         value: stats.teams,    icon: Users    },
             { label: 'Judges',        value: stats.judges,   icon: Star     },
             { label: 'Submissions',   value: stats.scores,   icon: Activity },
-            { label: 'Average Score', value: stats.avgScore, icon: BarChart3, suffix: '/100' }
+            { label: 'Average Score', value: stats.avgScore, icon: BarChart3, suffix: `/${stats.maxScore || 100}` }
           ].map(({ label, value, icon: Icon, suffix }, i) => (
             <motion.div key={label} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.07 }} className="card p-4">

@@ -123,7 +123,7 @@ export default function Leaderboard() {
             ))}
           </div>
 
-          {data.rankings.length === 0 ? (
+          {data.rankings.length === 0 && !(data.awards || []).some(a => a.team) ? (
               <div className="text-center py-20">
                 <p className="text-sm font-medium mb-1" style={{ color: 'var(--cream-35)' }}>
                   No results yet
@@ -212,45 +212,49 @@ export default function Leaderboard() {
             {tab === 'awards' && (
               <motion.div key="a" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }} className="space-y-2">
-                {[
-                  { key: 'bestUiux',         label: 'Best UI/UX Design',          sub: 'Outstanding visual design and user experience', field: 'avgUiux' },
-                  { key: 'bestTechnical',     label: 'Best Technical Build',       sub: 'Engineering excellence and code quality',        field: 'avgTechnical' },
-                  { key: 'mostInnovative',    label: 'Most Innovative',            sub: 'Creative and novel problem-solving approach',    field: 'avgInnovation' },
-                  { key: 'bestDocumentation', label: 'Best Documentation',         sub: 'Comprehensive PRD & TRD quality',                field: 'avgDocumentation' }
-                ].map(({ key, label, sub, field }, i) => {
-                  const w = data.specialAwards?.[key];
-                  return (
-                    <motion.div key={key} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: i * 0.1 }}
-                      className="card-hi p-5">
-                      <div className="mb-3">
-                        <p className="text-sm font-semibold mb-0.5" style={{ color: 'var(--cream)', letterSpacing: '-0.01em' }}>
-                          {label}
-                        </p>
-                        <p className="text-xs" style={{ color: 'var(--cream-35)' }}>{sub}</p>
-                      </div>
-                      <div className="divider mb-3" />
-                      {w ? (
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium truncate" style={{ color: 'var(--cream-60)' }}>
-                              {w.team?.teamName}
-                            </p>
-                            <p className="text-xs truncate mt-0.5" style={{ color: 'var(--cream-35)' }}>
-                              {w.team?.projectTitle}
-                            </p>
-                          </div>
-                          <p className="font-semibold mono shrink-0"
-                            style={{ fontSize: '1.1rem', color: 'var(--accent)', letterSpacing: '-0.02em' }}>
-                            {w[field]?.toFixed(1)}
+                {(data.awards?.length
+                  ? data.awards
+                  : [
+                      { key: 'bestUiux',          label: 'Best UI/UX Design',    description: 'Outstanding visual design and user experience', team: data.specialAwards?.bestUiux?.team,          score: data.specialAwards?.bestUiux?.avgUiux },
+                      { key: 'bestTechnical',     label: 'Best Technical Build', description: 'Engineering excellence and code quality',        team: data.specialAwards?.bestTechnical?.team,     score: data.specialAwards?.bestTechnical?.avgTechnical },
+                      { key: 'mostInnovative',    label: 'Most Innovative',      description: 'Creative and novel problem-solving approach',    team: data.specialAwards?.mostInnovative?.team,    score: data.specialAwards?.mostInnovative?.avgInnovation },
+                      { key: 'bestDocumentation', label: 'Best Documentation',   description: 'Comprehensive PRD & TRD quality',                team: data.specialAwards?.bestDocumentation?.team, score: data.specialAwards?.bestDocumentation?.avgDocumentation }
+                    ]
+                ).map((award, i) => (
+                  <motion.div key={award.key || i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: i * 0.1 }}
+                    className="card-hi p-5">
+                    <div className="mb-3">
+                      <p className="text-sm font-semibold mb-0.5" style={{ color: 'var(--cream)', letterSpacing: '-0.01em' }}>
+                        {award.label}
+                      </p>
+                      {award.description && (
+                        <p className="text-xs" style={{ color: 'var(--cream-35)' }}>{award.description}</p>
+                      )}
+                    </div>
+                    <div className="divider mb-3" />
+                    {award.team ? (
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate" style={{ color: 'var(--cream-60)' }}>
+                            {award.team?.teamName}
+                          </p>
+                          <p className="text-xs truncate mt-0.5" style={{ color: 'var(--cream-35)' }}>
+                            {award.team?.projectTitle}
                           </p>
                         </div>
-                      ) : (
-                        <p className="text-xs" style={{ color: 'var(--cream-35)' }}>Not yet determined</p>
-                      )}
-                    </motion.div>
-                  );
-                })}
+                        {award.score !== null && award.score !== undefined && (
+                          <p className="font-semibold mono shrink-0"
+                            style={{ fontSize: '1.1rem', color: 'var(--accent)', letterSpacing: '-0.02em' }}>
+                            {Number(award.score).toFixed(1)}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-xs" style={{ color: 'var(--cream-35)' }}>Not yet determined</p>
+                    )}
+                  </motion.div>
+                ))}
               </motion.div>
             )}
               </AnimatePresence>

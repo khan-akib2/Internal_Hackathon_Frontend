@@ -9,7 +9,8 @@ export default function TeamDetailsModal({
   onClose,
   onOpenDoc,
   onEdit,
-  submittedScore = null
+  submittedScore = null,
+  maxScore = 100
 }) {
   useEffect(() => {
     if (!team) return;
@@ -65,7 +66,7 @@ export default function TeamDetailsModal({
                   <span className="tag">{team.teamId}</span>
                   {submittedScore !== null && submittedScore !== undefined && (
                     <span className="tag" style={{ color: 'var(--accent)' }}>
-                      Score: {submittedScore}/100
+                      Score: {submittedScore}/{maxScore}
                     </span>
                   )}
                 </div>
