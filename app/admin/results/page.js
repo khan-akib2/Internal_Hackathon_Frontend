@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { RefreshCw, Eye, EyeOff } from 'lucide-react';
+import Link from 'next/link';
+import { RefreshCw, Eye, EyeOff, SlidersHorizontal } from 'lucide-react';
 import api from '@/services/api';
 import { useAuth } from '@/hooks/useAuth';
 import toast from 'react-hot-toast';
@@ -43,7 +44,15 @@ export default function AdminResults() {
 
   if (loading || fetching) return <Loader />;
 
-  const { rankings = [], specialAwards = {} } = results || {};
+  const { rankings = [], specialAwards = {}, awards = [], maxScore = 100 } = results || {};
+  const awardItems = awards.length
+    ? awards
+    : [
+        { key: 'bestUiux',          label: 'Best UI/UX',         team: specialAwards.bestUiux?.team,          score: specialAwards.bestUiux?.avgUiux },
+        { key: 'bestTechnical',     label: 'Best Technical',     team: specialAwards.bestTechnical?.team,     score: specialAwards.bestTechnical?.avgTechnical },
+        { key: 'mostInnovative',    label: 'Most Innovative',    team: specialAwards.mostInnovative?.team,    score: specialAwards.mostInnovative?.avgInnovation },
+        { key: 'bestDocumentation', label: 'Best Documentation', team: specialAwards.bestDocumentation?.team, score: specialAwards.bestDocumentation?.avgDocumentation }
+      ];
   const top3 = rankings.slice(0, 3);
   const rest = rankings.slice(3);
 
@@ -138,42 +147,42 @@ export default function AdminResults() {
 
             {/* Special Awards */}
             <section className="mb-6">
-              <p className="text-xs font-medium uppercase tracking-[0.14em] mb-3"
-                style={{ color: 'var(--cream-35)' }}>Special Awards</p>
+              <div className="flex items-center justify-between mb-3">
+                <p className="text-xs font-medium uppercase tracking-[0.14em]"
+                  style={{ color: 'var(--cream-35)' }}>Special Awards</p>
+                <Link href="/admin/settings" className="btn-ghost"
+                  style={{ padding: '4px 10px', fontSize: '11px', gap: '4px', textDecoration: 'none' }}>
+                  <SlidersHorizontal size={11} strokeWidth={1.5} /> Manage categories
+                </Link>
+              </div>
 
               <div className="grid sm:grid-cols-2 gap-2">
-                {[
-                  { key: 'bestUiux',          label: 'Best UI/UX',               field: 'avgUiux' },
-                  { key: 'bestTechnical',      label: 'Best Technical',           field: 'avgTechnical' },
-                  { key: 'mostInnovative',     label: 'Most Innovative',          field: 'avgInnovation' },
-                  { key: 'bestDocumentation',  label: 'Best Documentation',       field: 'avgDocumentation' }
-                ].map(({ key, label, field }, i) => {
-                  const w = specialAwards[key];
-                  return (
-                    <motion.div key={key} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-                      transition={{ delay: 0.3 + i * 0.07 }} className="card-hi p-4">
-                      <p className="text-xs font-medium mb-2.5" style={{ color: 'var(--cream-35)' }}>{label}</p>
-                      {w ? (
-                        <div className="flex items-end justify-between gap-2">
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium truncate" style={{ color: 'var(--cream)' }}>
-                              {w.team?.teamName}
-                            </p>
-                            <p className="text-xs truncate mt-0.5" style={{ color: 'var(--cream-35)' }}>
-                              {w.team?.projectTitle}
-                            </p>
-                          </div>
-                          <p className="font-semibold mono shrink-0"
-                            style={{ color: 'var(--cream-60)', letterSpacing: '-0.02em' }}>
-                            {w[field]?.toFixed(1)}
+                {awardItems.map((award, i) => (
+                  <motion.div key={award.key || i} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+                    transition={{ delay: 0.3 + i * 0.07 }} className="card-hi p-4">
+                    <p className="text-xs font-medium mb-2.5" style={{ color: 'var(--cream-35)' }}>{award.label}</p>
+                    {award.team ? (
+                      <div className="flex items-end justify-between gap-2">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate" style={{ color: 'var(--cream)' }}>
+                            {award.team?.teamName}
+                          </p>
+                          <p className="text-xs truncate mt-0.5" style={{ color: 'var(--cream-35)' }}>
+                            {award.team?.projectTitle}
                           </p>
                         </div>
-                      ) : (
-                        <p className="text-xs" style={{ color: 'var(--cream-35)' }}>Not determined</p>
-                      )}
-                    </motion.div>
-                  );
-                })}
+                        {award.score !== null && award.score !== undefined && (
+                          <p className="font-semibold mono shrink-0"
+                            style={{ color: 'var(--cream-60)', letterSpacing: '-0.02em' }}>
+                            {Number(award.score).toFixed(1)}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-xs" style={{ color: 'var(--cream-35)' }}>Not determined</p>
+                    )}
+                  </motion.div>
+                ))}
               </div>
             </section>
 

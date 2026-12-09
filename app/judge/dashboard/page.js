@@ -10,7 +10,7 @@ import DocumentViewer from '@/components/DocumentViewer';
 import TeamDetailsModal from '@/components/TeamDetailsModal';
 import SidebarShell from '@/components/SidebarShell';
 
-const CATEGORIES = [
+const DEFAULT_CATEGORIES = [
   { key: 'problemSolving',           label: 'Problem Solving',           max: 20 },
   { key: 'technicalImplementation',  label: 'Technical Implementation',  max: 20 },
   { key: 'innovation',               label: 'Innovation',                max: 20 },
@@ -20,14 +20,15 @@ const CATEGORIES = [
   { key: 'documentation',            label: 'Documentation',             max: 5  }
 ];
 
-const empty = () => Object.fromEntries(CATEGORIES.map(c => [c.key, 0]));
+const buildEmpty = (cats) => Object.fromEntries(cats.map(c => [c.key, 0]));
 
 export default function JudgeDashboard() {
   const { user, loading, logout } = useAuth('judge');
+  const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
   const [teams, setTeams]         = useState([]);
   const [scoredMap, setScoredMap] = useState({});
   const [selected, setSelected]   = useState(null);
-  const [scores, setScores]       = useState(empty());
+  const [scores, setScores]       = useState(() => buildEmpty(DEFAULT_CATEGORIES));
   const [notes, setNotes]         = useState('');
   const [search, setSearch]       = useState('');
   const [view, setView]           = useState('list'); // 'list' | 'score'
@@ -36,7 +37,8 @@ export default function JudgeDashboard() {
   const [detailTeam, setDetailTeam] = useState(null);
   const [activeDoc, setActiveDoc]   = useState(null);
 
-  const total    = CATEGORIES.reduce((s, c) => s + Number(scores[c.key] || 0), 0);
+  const maxTotal = categories.reduce((s, c) => s + Number(c.max || 0), 0);
+  const total    = categories.reduce((s, c) => s + Number(scores[c.key] || 0), 0);
   const scored   = Object.keys(scoredMap).length;
   const pct      = teams.length ? Math.min(100, Math.max(0, Math.round((scored / teams.length) * 100))) : 0;
   const remaining = Math.max(0, teams.length - scored);
@@ -53,7 +55,14 @@ export default function JudgeDashboard() {
 
   const load = async () => {
     try {
-      const [tr, sr] = await Promise.all([api.get('/teams'), api.get('/scores/my')]);
+      const [tr, sr, cr] = await Promise.all([
+        api.get('/teams'),
+        api.get('/scores/my'),
+        api.get('/scores/config')
+      ]);
+      const activeCats = cr.data?.criteria?.length ? cr.data.criteria : DEFAULT_CATEGORIES;
+      setCategories(activeCats);
+      setScores(buildEmpty(activeCats));
       setTeams(tr.data);
       const validIds = new Set(tr.data.map(t => t._id));
       const m = {};
@@ -67,14 +76,16 @@ export default function JudgeDashboard() {
 
   const openTeam = async (team) => {
     setSelected(team);
-    setScores(empty());
+    setScores(buildEmpty(categories));
     setNotes('');
     setView('score');
     try {
       const { data } = await api.get(`/scores/draft/${team._id}`);
       if (data) {
         const s = {};
-        CATEGORIES.forEach(c => { s[c.key] = data[c.key] || 0; });
+        categories.forEach(c => {
+          s[c.key] = data.criteriaScores?.[c.key] ?? data[c.key] ?? 0;
+        });
         setScores(s);
         setNotes(data.notes || '');
       }
@@ -84,7 +95,7 @@ export default function JudgeDashboard() {
   const saveDraft = async () => {
     setSaving(true);
     try {
-      await api.post('/scores', { teamId: selected._id, ...scores, notes, isDraft: true });
+      await api.post('/scores', { teamId: selected._id, criteriaScores: scores, notes, isDraft: true });
       toast.success('Draft saved');
     } catch (err) { toast.error(err.response?.data?.message || 'Failed'); }
     finally { setSaving(false); }
@@ -94,10 +105,10 @@ export default function JudgeDashboard() {
     if (total === 0) return toast.error('Enter scores before submitting');
     setSubmitting(true);
     try {
-      const { data } = await api.post('/scores', { teamId: selected._id, ...scores, notes, isDraft: false });
+      const { data } = await api.post('/scores', { teamId: selected._id, criteriaScores: scores, notes, isDraft: false });
       toast.success('Score submitted');
       setScoredMap(p => ({ ...p, [selected._id]: data.score }));
-      setSelected(null); setScores(empty()); setNotes(''); setView('list');
+      setSelected(null); setScores(buildEmpty(categories)); setNotes(''); setView('list');
     } catch (err) { toast.error(err.response?.data?.message || 'Failed'); }
     finally { setSubmitting(false); }
   };
@@ -292,6 +303,7 @@ export default function JudgeDashboard() {
                   {done.map((t, i) => (
                     <TeamRow key={t._id} team={t} index={i} status="done"
                       score={scoredMap[t._id]?.totalScore}
+                      maxScore={maxTotal}
                       onClick={() => setDetailTeam(t)} />
                   ))}
                 </div>
@@ -374,16 +386,16 @@ export default function JudgeDashboard() {
                   initial={{ scale: 0.9 }} animate={{ scale: 1 }}>
                   {total}
                 </motion.span>
-                <span className="text-sm" style={{ color: 'var(--cream-35)' }}> / 100</span>
+                <span className="text-sm" style={{ color: 'var(--cream-35)' }}> / {maxTotal}</span>
               </div>
             </div>
 
             {/* Sliders */}
             <div className="space-y-2.5 mb-5">
-              {CATEGORIES.map((cat, i) => (
+              {categories.map((cat, i) => (
                 <motion.div key={cat.key} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.05 }}>
-                  <ScoreCard cat={cat} val={scores[cat.key]}
+                  <ScoreCard cat={cat} val={scores[cat.key] ?? 0}
                     onChange={v => setScores(p => ({ ...p, [cat.key]: v }))} />
                 </motion.div>
               ))}
@@ -422,7 +434,7 @@ export default function JudgeDashboard() {
                   <span className="w-4 h-4 border-2 rounded-full animate-spin"
                     style={{ borderColor: 'rgba(6,6,6,0.2)', borderTopColor: 'var(--bg)' }} />
                 ) : (
-                  <><Send size={13} strokeWidth={2} /> Submit Score &mdash; {total}/100</>
+                  <><Send size={13} strokeWidth={2} /> Submit Score &mdash; {total}/{maxTotal}</>
                 )}
               </motion.button>
             </div>
@@ -435,6 +447,7 @@ export default function JudgeDashboard() {
         onClose={() => setDetailTeam(null)}
         onOpenDoc={setActiveDoc}
         submittedScore={detailTeam ? scoredMap[detailTeam._id]?.totalScore ?? null : null}
+        maxScore={maxTotal}
       />
 
       <DocumentViewer doc={activeDoc} onClose={() => setActiveDoc(null)} />
@@ -443,7 +456,7 @@ export default function JudgeDashboard() {
 }
 
 /* ── Team Row ── */
-function TeamRow({ team, index, status, score, onClick }) {
+function TeamRow({ team, index, status, score, maxScore = 100, onClick }) {
   const done = status === 'done';
   return (
     <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
@@ -482,7 +495,7 @@ function TeamRow({ team, index, status, score, onClick }) {
           <p className="text-base font-semibold mono" style={{ color: 'var(--cream-60)', letterSpacing: '-0.02em' }}>
             {score}
           </p>
-          <p className="text-xs" style={{ color: 'var(--cream-35)' }}>/ 100</p>
+          <p className="text-xs" style={{ color: 'var(--cream-35)' }}>/ {maxScore}</p>
         </div>
       ) : (
         <ChevronRight size={14} strokeWidth={1.5} style={{ color: 'var(--cream-35)', flexShrink: 0 }} />
@@ -493,8 +506,8 @@ function TeamRow({ team, index, status, score, onClick }) {
 
 /* ── Score Card ── */
 function ScoreCard({ cat, val, onChange }) {
-  const pct = (val / cat.max) * 100;
-  const presets = [0, Math.round(cat.max * 0.25), Math.round(cat.max * 0.5), Math.round(cat.max * 0.75), cat.max];
+  const pct = cat.max ? Math.min(100, (val / cat.max) * 100) : 0;
+  const presets = [...new Set([0, Math.round(cat.max * 0.25), Math.round(cat.max * 0.5), Math.round(cat.max * 0.75), cat.max])];
 
   return (
     <div className="card-hi p-4">

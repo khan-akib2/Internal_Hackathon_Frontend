@@ -28,6 +28,9 @@ export default function AdminTeams() {
   const [activeDoc, setActiveDoc] = useState(null);
   const [confirmTeam, setConfirmTeam] = useState(null);
   const [viewTeam, setViewTeam] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [confirmBulk, setConfirmBulk] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   useEffect(() => { if (!loading) load(); }, [loading]);
 
@@ -42,9 +45,48 @@ export default function AdminTeams() {
     try {
       await api.delete(`/teams/${confirmTeam._id}`);
       setTeams(p => p.filter(t => t._id !== confirmTeam._id));
+      setSelectedIds(p => p.filter(id => id !== confirmTeam._id));
       toast.success('Team deleted');
       setConfirmTeam(null);
     } catch { toast.error('Failed to delete'); } finally { setDel(null); }
+  };
+
+  const toggleSelect = (id) => {
+    setSelectedIds(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id]);
+  };
+
+  const filtered = teams.filter(t =>
+    [t.teamName, t.projectTitle, t.email].some(v =>
+      v?.toLowerCase().includes(search.toLowerCase())
+    )
+  );
+
+  const filteredIds = filtered.map(t => t._id);
+  const allFilteredSelected = filtered.length > 0 && filteredIds.every(id => selectedIds.includes(id));
+
+  const toggleSelectAll = () => {
+    if (allFilteredSelected) {
+      setSelectedIds(p => p.filter(id => !filteredIds.includes(id)));
+    } else {
+      setSelectedIds(p => Array.from(new Set([...p, ...filteredIds])));
+    }
+  };
+
+  const bulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    setBulkDeleting(true);
+    try {
+      const { data } = await api.post('/teams/bulk-delete', { ids: selectedIds });
+      const deletedSet = new Set(selectedIds);
+      setTeams(p => p.filter(t => !deletedSet.has(t._id)));
+      setSelectedIds([]);
+      setConfirmBulk(false);
+      toast.success(data.message || 'Selected teams deleted');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Bulk delete failed');
+    } finally {
+      setBulkDeleting(false);
+    }
   };
 
   const openEdit = (team) => {
@@ -78,12 +120,6 @@ export default function AdminTeams() {
     } finally { setSaving(false); }
   };
 
-  const filtered = teams.filter(t =>
-    [t.teamName, t.projectTitle, t.email].some(v =>
-      v?.toLowerCase().includes(search.toLowerCase())
-    )
-  );
-
   if (loading) return <Loader />;
 
   return (
@@ -97,12 +133,50 @@ export default function AdminTeams() {
       subtitle={`${teams.length} registered`}
     >
       <div className="w-full max-w-4xl mx-auto px-5 py-6">
-        <div className="relative mb-5">
+        <div className="relative mb-4">
           <Search size={13} strokeWidth={1.5} className="absolute left-4 top-1/2 -translate-y-1/2"
             style={{ color: 'var(--cream-35)' }} />
           <input placeholder="Search teams…" value={search} onChange={e => setSearch(e.target.value)}
             className="field" style={{ paddingLeft: '38px' }} />
         </div>
+
+        {filtered.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4 px-1">
+            <button type="button" onClick={toggleSelectAll}
+              className="flex items-center gap-2.5 text-xs font-medium cursor-pointer"
+              style={{ color: 'var(--cream-60)' }}>
+              <span
+                className="w-4 h-4 rounded flex items-center justify-center transition-colors"
+                style={allFilteredSelected
+                  ? { background: 'var(--cream)', color: 'var(--bg)' }
+                  : { background: 'var(--surface)', border: '1px solid var(--line-hi)' }}>
+                {allFilteredSelected && <Check size={11} strokeWidth={3} />}
+              </span>
+              <span>
+                {allFilteredSelected ? 'Deselect all' : 'Select all'} ({filtered.length})
+              </span>
+            </button>
+
+            {selectedIds.length > 0 && (
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => setSelectedIds([])} className="btn-ghost"
+                  style={{ padding: '5px 10px', fontSize: '11px' }}>
+                  Clear ({selectedIds.length})
+                </button>
+                <button type="button" onClick={() => setConfirmBulk(true)}
+                  className="btn-ghost"
+                  style={{
+                    padding: '5px 12px', fontSize: '11px', gap: '5px',
+                    background: 'rgba(220,107,107,0.12)',
+                    color: '#dc6b6b',
+                    borderColor: 'rgba(220,107,107,0.3)'
+                  }}>
+                  <Trash2 size={11} strokeWidth={1.5} /> Delete selected ({selectedIds.length})
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {filtered.length === 0 ? (
           <div className="text-center py-16">
@@ -110,13 +184,26 @@ export default function AdminTeams() {
           </div>
         ) : (
           <div className="space-y-2">
-            {filtered.map((team, i) => (
+            {filtered.map((team, i) => {
+              const isSelected = selectedIds.includes(team._id);
+              return (
               <motion.div key={team._id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.04 }}
                 onClick={() => setViewTeam(team)}
-                className="card-hi p-4 cursor-pointer">
+                className="card-hi p-4 cursor-pointer"
+                style={isSelected ? { borderColor: 'var(--accent)' } : undefined}>
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                  <div className="flex-1 min-w-0">
+                  <div className="flex items-start gap-3 flex-1 min-w-0">
+                    <button type="button"
+                      aria-label={`Select ${team.teamName}`}
+                      onClick={e => { e.stopPropagation(); toggleSelect(team._id); }}
+                      className="mt-1 w-4 h-4 rounded flex items-center justify-center shrink-0 transition-colors"
+                      style={isSelected
+                        ? { background: 'var(--cream)', color: 'var(--bg)' }
+                        : { background: 'var(--surface)', border: '1px solid var(--line-hi)' }}>
+                      {isSelected && <Check size={11} strokeWidth={3} />}
+                    </button>
+                    <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1.5 flex-wrap">
                       <span className="tag shrink-0 whitespace-nowrap">{team.teamId}</span>
                     </div>
@@ -147,6 +234,7 @@ export default function AdminTeams() {
                         {team.members.map((m, idx) => <span key={idx} className="tag">{m}</span>)}
                       </div>
                     )}
+                    </div>
                   </div>
 
                   <div className="flex items-center flex-wrap sm:justify-end gap-1.5 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 w-full sm:w-auto"
@@ -188,7 +276,8 @@ export default function AdminTeams() {
                   </div>
                 </div>
               </motion.div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -304,6 +393,16 @@ export default function AdminTeams() {
         loading={Boolean(confirmTeam && deleting === confirmTeam._id)}
         onConfirm={del}
         onCancel={() => setConfirmTeam(null)}
+      />
+
+      <ConfirmModal
+        open={confirmBulk}
+        title="Delete selected teams?"
+        message={`Remove ${selectedIds.length} selected team${selectedIds.length === 1 ? '' : 's'} and all of their submitted scores? This action cannot be undone.`}
+        confirmLabel={`Delete ${selectedIds.length}`}
+        loading={bulkDeleting}
+        onConfirm={bulkDelete}
+        onCancel={() => setConfirmBulk(false)}
       />
     </SidebarShell>
   );
