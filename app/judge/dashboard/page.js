@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Send, FileText, Check, ChevronRight, Save, Users, Clock, ArrowLeft, LayoutDashboard, BarChart3 } from 'lucide-react';
+import { Search, Send, FileText, Check, ChevronRight, Save, Users, Clock, ArrowLeft, LayoutDashboard, BarChart3, RotateCcw } from 'lucide-react';
 import api from '@/services/api';
 import { useAuth } from '@/hooks/useAuth';
 import toast from 'react-hot-toast';
@@ -11,13 +11,10 @@ import TeamDetailsModal from '@/components/TeamDetailsModal';
 import SidebarShell from '@/components/SidebarShell';
 
 const DEFAULT_CATEGORIES = [
-  { key: 'problemSolving',           label: 'Problem Solving',           max: 20 },
-  { key: 'technicalImplementation',  label: 'Technical Implementation',  max: 20 },
-  { key: 'innovation',               label: 'Innovation',                max: 20 },
-  { key: 'uiux',                     label: 'UI / UX Design',            max: 15 },
-  { key: 'presentation',             label: 'Presentation',              max: 10 },
-  { key: 'scalability',              label: 'Scalability',               max: 10 },
-  { key: 'documentation',            label: 'Documentation',             max: 5  }
+  { key: 'marketFit',    label: 'Market Fit',            max: 10 },
+  { key: 'scalability',  label: 'Scalability',           max: 10 },
+  { key: 'presentation', label: 'Presentation',          max: 10 },
+  { key: 'uiux',         label: 'UI (User Interface)', max: 10 }
 ];
 
 const buildEmpty = (cats) => Object.fromEntries(cats.map(c => [c.key, 0]));
@@ -34,6 +31,7 @@ export default function JudgeDashboard() {
   const [view, setView]           = useState('list'); // 'list' | 'score'
   const [submitting, setSubmitting] = useState(false);
   const [saving, setSaving]       = useState(false);
+  const [undoingId, setUndoingId] = useState(null);
   const [detailTeam, setDetailTeam] = useState(null);
   const [activeDoc, setActiveDoc]   = useState(null);
 
@@ -61,10 +59,15 @@ export default function JudgeDashboard() {
         api.get('/scores/config')
       ]);
       const activeCats = cr.data?.criteria?.length ? cr.data.criteria : DEFAULT_CATEGORIES;
+      const activeRound = Number(cr.data?.currentRound || 1);
       setCategories(activeCats);
       setScores(buildEmpty(activeCats));
-      setTeams(tr.data);
-      const validIds = new Set(tr.data.map(t => t._id));
+      const roundTeams = (tr.data || []).filter((t) => {
+        const rList = Array.isArray(t.rounds) && t.rounds.length ? t.rounds : [1];
+        return rList.includes(activeRound);
+      });
+      setTeams(roundTeams);
+      const validIds = new Set(roundTeams.map(t => t._id));
       const m = {};
       sr.data.forEach(s => {
         const tid = s.teamId?._id || s.teamId;
@@ -111,6 +114,24 @@ export default function JudgeDashboard() {
       setSelected(null); setScores(buildEmpty(categories)); setNotes(''); setView('list');
     } catch (err) { toast.error(err.response?.data?.message || 'Failed'); }
     finally { setSubmitting(false); }
+  };
+
+  const undoEvaluation = async (team, e) => {
+    e?.stopPropagation();
+    setUndoingId(team._id);
+    try {
+      await api.post(`/scores/undo/${team._id}`);
+      setScoredMap(p => {
+        const next = { ...p };
+        delete next[team._id];
+        return next;
+      });
+      toast.success(`${team.teamName} moved back to Pending for re-evaluation`);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to undo evaluation');
+    } finally {
+      setUndoingId(null);
+    }
   };
 
   if (loading) return <Loader />;
@@ -304,6 +325,8 @@ export default function JudgeDashboard() {
                     <TeamRow key={t._id} team={t} index={i} status="done"
                       score={scoredMap[t._id]?.totalScore}
                       maxScore={maxTotal}
+                      undoing={undoingId === t._id}
+                      onUndo={(e) => undoEvaluation(t, e)}
                       onClick={() => setDetailTeam(t)} />
                   ))}
                 </div>
@@ -313,7 +336,7 @@ export default function JudgeDashboard() {
             {teams.length === 0 && (
               <div className="text-center py-16">
                 <Users size={28} strokeWidth={1} style={{ color: 'var(--cream-35)', margin: '0 auto 12px' }} />
-                <p className="text-sm" style={{ color: 'var(--cream-35)' }}>No teams registered yet</p>
+                <p className="text-sm" style={{ color: 'var(--cream-35)' }}>No teams assigned to you yet</p>
               </div>
             )}
           </motion.div>
@@ -456,7 +479,7 @@ export default function JudgeDashboard() {
 }
 
 /* ── Team Row ── */
-function TeamRow({ team, index, status, score, maxScore = 100, onClick }) {
+function TeamRow({ team, index, status, score, maxScore = 40, onUndo, undoing, onClick }) {
   const done = status === 'done';
   return (
     <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
@@ -491,11 +514,26 @@ function TeamRow({ team, index, status, score, maxScore = 100, onClick }) {
       </div>
 
       {done ? (
-        <div className="text-right shrink-0">
-          <p className="text-base font-semibold mono" style={{ color: 'var(--cream-60)', letterSpacing: '-0.02em' }}>
-            {score}
-          </p>
-          <p className="text-xs" style={{ color: 'var(--cream-35)' }}>/ {maxScore}</p>
+        <div className="flex items-center gap-3 shrink-0">
+          {onUndo && (
+            <button
+              type="button"
+              onClick={onUndo}
+              disabled={undoing}
+              title="Undo evaluation to re-score"
+              className="btn-ghost"
+              style={{ padding: '5px 10px', fontSize: '11px', gap: '4px' }}
+            >
+              <RotateCcw size={11} strokeWidth={1.75} className={undoing ? 'animate-spin' : ''} />
+              <span>{undoing ? 'Undoing…' : 'Undo'}</span>
+            </button>
+          )}
+          <div className="text-right">
+            <p className="text-base font-semibold mono" style={{ color: 'var(--cream-60)', letterSpacing: '-0.02em' }}>
+              {score}
+            </p>
+            <p className="text-xs" style={{ color: 'var(--cream-35)' }}>/ {maxScore}</p>
+          </div>
         </div>
       ) : (
         <ChevronRight size={14} strokeWidth={1.5} style={{ color: 'var(--cream-35)', flexShrink: 0 }} />

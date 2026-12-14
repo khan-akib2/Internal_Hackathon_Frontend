@@ -17,6 +17,7 @@ export default function HomePage() {
   const [showPwd, setShowPwd] = useState(false);
   const [loading, setLoading] = useState(false);
   const [registrationOpen, setRegistrationOpen] = useState(true);
+  const [configStats, setConfigStats] = useState({ maxScore: 40, criteria: 4, awards: 4 });
 
   useEffect(() => {
     const token = Cookies.get('token');
@@ -24,6 +25,17 @@ export default function HomePage() {
     if (token && r) router.push(r === 'admin' ? '/admin' : '/judge/dashboard');
     api.get('/teams/registration-status')
       .then(({ data }) => setRegistrationOpen(data.registrationOpen !== false))
+      .catch(() => {});
+    api.get('/scores/config')
+      .then(({ data }) => {
+        if (data) {
+          setConfigStats({
+            maxScore: data.maxScore || 40,
+            criteria: data.criteria?.length || 4,
+            awards: data.awards?.length || 4
+          });
+        }
+      })
       .catch(() => {});
   }, []);
 
@@ -91,7 +103,7 @@ export default function HomePage() {
               transition={{ delay: 0.26 }}
               className="text-base leading-relaxed"
               style={{ color: 'var(--cream-35)', maxWidth: '360px', fontWeight: 400 }}>
-              Real-time scoring across 7 criteria, automated winner calculation with tiebreaker logic, and live public leaderboards.
+              Real-time scoring across {configStats.criteria} criteria, automated winner calculation with tiebreaker logic, and live public leaderboards.
             </motion.p>
           </div>
 
@@ -100,9 +112,9 @@ export default function HomePage() {
             className="grid grid-cols-3 gap-8 pt-8"
             style={{ borderTop: '1px solid var(--line)' }}>
             {[
-              { value: '100', label: 'Max Score' },
-              { value: '7',   label: 'Criteria'  },
-              { value: '4',   label: 'Awards'    }
+              { value: String(configStats.maxScore), label: 'Max Score' },
+              { value: String(configStats.criteria), label: 'Criteria'  },
+              { value: String(configStats.awards),   label: 'Awards'    }
             ].map(({ value, label }) => (
               <div key={label}>
                 <p className="font-semibold mono mb-0.5"

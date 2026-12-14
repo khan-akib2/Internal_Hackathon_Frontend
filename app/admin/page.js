@@ -11,7 +11,7 @@ import SidebarShell, { ADMIN_NAV } from '@/components/SidebarShell';
 
 export default function AdminDashboard() {
   const { user, loading, logout } = useAuth('admin');
-  const [stats, setStats]   = useState({ teams: 0, judges: 0, scores: 0, avgScore: 0, maxScore: 100 });
+  const [stats, setStats]   = useState({ teams: 0, judges: 0, scores: 0, avgScore: 0, maxScore: 40 });
   const [locked, setLocked] = useState(false);
   const [locking, setLocking] = useState(false);
   const [published, setPublished] = useState(false);
@@ -137,7 +137,7 @@ export default function AdminDashboard() {
             { label: 'Teams',         value: stats.teams,    icon: Users    },
             { label: 'Judges',        value: stats.judges,   icon: Star     },
             { label: 'Submissions',   value: stats.scores,   icon: Activity },
-            { label: 'Average Score', value: stats.avgScore, icon: BarChart3, suffix: `/${stats.maxScore || 100}` }
+            { label: 'Average Score', value: stats.avgScore, icon: BarChart3, suffix: `/${stats.maxScore || 40}` }
           ].map(({ label, value, icon: Icon, suffix }, i) => (
             <motion.div key={label} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.07 }} className="card p-4">

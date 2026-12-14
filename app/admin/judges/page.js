@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Trash2, ToggleLeft, ToggleRight, X, Eye, EyeOff } from 'lucide-react';
+import { Plus, Trash2, ToggleLeft, ToggleRight, X, Eye, EyeOff, Users, Check } from 'lucide-react';
 import api from '@/services/api';
 import { useAuth } from '@/hooks/useAuth';
 import toast from 'react-hot-toast';
@@ -12,18 +12,54 @@ import SidebarShell, { ADMIN_NAV } from '@/components/SidebarShell';
 export default function AdminJudges() {
   const { user, loading, logout } = useAuth('admin');
   const [judges, setJudges]       = useState([]);
+  const [teams, setTeams]         = useState([]);
   const [modal, setModal]         = useState(false);
   const [form, setForm]           = useState({ name: '', email: '', password: '' });
   const [showPwd, setShowPwd]     = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [actionId, setActionId]   = useState(null);
   const [confirmJudge, setConfirmJudge] = useState(null);
+  const [assignJudge, setAssignJudge]   = useState(null);
+  const [selectedTeamIds, setSelectedTeamIds] = useState([]);
+  const [groupFilter, setGroupFilter]   = useState('ALL');
+  const [savingAssign, setSavingAssign] = useState(false);
 
   useEffect(() => { if (!loading) load(); }, [loading]);
 
   const load = async () => {
-    try { const { data } = await api.get('/admin/judges'); setJudges(data); }
-    catch { toast.error('Failed'); }
+    try {
+      const [jRes, tRes] = await Promise.all([api.get('/admin/judges'), api.get('/teams')]);
+      setJudges(jRes.data);
+      setTeams(tRes.data || []);
+    } catch { toast.error('Failed'); }
+  };
+
+  const openAssign = (judge) => {
+    const ids = (judge.assignedTeams || []).map((t) => t?._id || t).filter(Boolean);
+    setSelectedTeamIds(ids);
+    setGroupFilter('ALL');
+    setAssignJudge(judge);
+  };
+
+  const toggleTeamAssign = (teamId) => {
+    setSelectedTeamIds((prev) =>
+      prev.includes(teamId) ? prev.filter((id) => id !== teamId) : [...prev, teamId]
+    );
+  };
+
+  const saveAssignment = async () => {
+    if (!assignJudge) return;
+    setSavingAssign(true);
+    try {
+      const { data } = await api.put(`/admin/judges/${assignJudge._id}/teams`, { teamIds: selectedTeamIds });
+      setJudges((prev) => prev.map((j) => (j._id === assignJudge._id ? data.judge : j)));
+      toast.success(data.message || 'Teams assigned');
+      setAssignJudge(null);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to assign teams');
+    } finally {
+      setSavingAssign(false);
+    }
   };
 
   const add = async (e) => {
@@ -86,7 +122,7 @@ export default function AdminJudges() {
         {judges.map((j, i) => (
           <motion.div key={j._id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.05 }}
-            className="flex items-center justify-between p-4 rounded-xl"
+            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl"
             style={{
               background: j.isActive ? 'var(--card)' : 'var(--surface)',
               border: j.isActive ? '1px solid var(--line-md)' : '1px solid var(--line)',
@@ -98,17 +134,24 @@ export default function AdminJudges() {
                 {j.name.charAt(0).toUpperCase()}
               </div>
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <p className="text-sm font-medium" style={{ color: 'var(--cream)' }}>{j.name}</p>
                   <span className="tag" style={j.isActive ? { color: '#7fb47a', background: 'rgba(127,180,122,0.1)' } : {}}>
                     {j.isActive ? 'Active' : 'Inactive'}
+                  </span>
+                  <span className="tag">
+                    {(j.assignedTeams || []).length} team{(j.assignedTeams || []).length === 1 ? '' : 's'}
                   </span>
                 </div>
                 <p className="text-xs mt-0.5" style={{ color: 'var(--cream-35)' }}>{j.email}</p>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 self-end sm:self-center">
+              <button onClick={() => openAssign(j)} className="btn-ghost"
+                style={{ padding: '6px 10px', fontSize: '11px', gap: '5px' }}>
+                <Users size={12} strokeWidth={1.5} /> Assign Teams
+              </button>
               <button onClick={() => toggle(j._id)} disabled={actionId === j._id + 't'}
                 className="btn-ghost" style={{ padding: '6px 10px', color: j.isActive ? 'var(--cream-60)' : 'var(--cream-35)' }}>
                 {actionId === j._id + 't'
@@ -180,6 +223,118 @@ export default function AdminJudges() {
                     : 'Create Account'}
                 </button>
               </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {assignJudge && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+            style={{ background: 'rgba(0,0,0,0.82)' }} onClick={() => setAssignJudge(null)}>
+            <motion.div initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 40, opacity: 0 }} transition={{ type: 'spring', damping: 28 }}
+              className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-6 max-h-[85vh] flex flex-col"
+              style={{ background: 'var(--card)', border: '1px solid var(--line-md)' }}
+              onClick={e => e.stopPropagation()}>
+
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <p className="font-semibold text-sm" style={{ color: 'var(--cream)', letterSpacing: '-0.01em' }}>
+                    Assign Teams — {assignJudge.name}
+                  </p>
+                  <p className="text-xs mt-0.5" style={{ color: 'var(--cream-35)' }}>
+                    {selectedTeamIds.length} of {teams.length} teams selected
+                  </p>
+                </div>
+                <button onClick={() => setAssignJudge(null)} style={{ color: 'var(--cream-35)', lineHeight: 0 }}>
+                  <X size={16} strokeWidth={1.5} />
+                </button>
+              </div>
+
+              {(() => {
+                const groups = Array.from(new Set(teams.map(t => t.group).filter(Boolean)));
+                const visibleTeams = groupFilter === 'ALL'
+                  ? teams
+                  : teams.filter(t => t.group === groupFilter);
+                return (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                      <div className="flex flex-wrap gap-1.5">
+                        {['ALL', ...groups].map(g => (
+                          <button key={g} type="button" onClick={() => setGroupFilter(g)}
+                            className={groupFilter === g ? 'btn-primary' : 'btn-ghost'}
+                            style={{ padding: '4px 10px', fontSize: '11px' }}>
+                            {g === 'ALL' ? 'All' : g}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex gap-1.5">
+                        <button type="button"
+                          onClick={() => setSelectedTeamIds(prev => Array.from(new Set([...prev, ...visibleTeams.map(t => t._id)])))}
+                          className="btn-ghost" style={{ padding: '4px 9px', fontSize: '11px' }}>
+                          Select shown
+                        </button>
+                        <button type="button"
+                          onClick={() => {
+                            const visSet = new Set(visibleTeams.map(t => t._id));
+                            setSelectedTeamIds(prev => prev.filter(id => !visSet.has(id)));
+                          }}
+                          className="btn-ghost" style={{ padding: '4px 9px', fontSize: '11px' }}>
+                          Clear
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto space-y-1.5 pr-1 mb-4">
+                      {visibleTeams.length === 0 ? (
+                        <p className="text-xs text-center py-8" style={{ color: 'var(--cream-35)' }}>No teams available</p>
+                      ) : (
+                        visibleTeams.map(t => {
+                          const checked = selectedTeamIds.includes(t._id);
+                          return (
+                            <button key={t._id} type="button" onClick={() => toggleTeamAssign(t._id)}
+                              className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors"
+                              style={{
+                                background: 'var(--surface)',
+                                border: checked ? '1px solid var(--accent)' : '1px solid var(--line)'
+                              }}>
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className="w-4 h-4 rounded flex items-center justify-center shrink-0"
+                                  style={checked
+                                    ? { background: 'var(--cream)', color: 'var(--bg)' }
+                                    : { background: 'var(--bg)', border: '1px solid var(--line-hi)' }}>
+                                  {checked && <Check size={11} strokeWidth={3} />}
+                                </span>
+                                <div className="min-w-0">
+                                  <p className="text-xs font-medium truncate" style={{ color: 'var(--cream)' }}>
+                                    {t.teamName}
+                                  </p>
+                                  <p className="text-[11px] truncate" style={{ color: 'var(--cream-35)' }}>
+                                    {t.teamId}{t.group ? ` · ${t.group}` : ''}
+                                  </p>
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </>
+                );
+              })()}
+
+              <div className="flex justify-end gap-2 pt-3" style={{ borderTop: '1px solid var(--line)' }}>
+                <button type="button" onClick={() => setAssignJudge(null)} className="btn-ghost"
+                  style={{ padding: '8px 14px', fontSize: '12px' }}>
+                  Cancel
+                </button>
+                <button type="button" onClick={saveAssignment} disabled={savingAssign} className="btn-primary"
+                  style={{ padding: '8px 16px', fontSize: '12px', gap: '5px' }}>
+                  {savingAssign ? 'Saving…' : 'Save Assignment'}
+                </button>
+              </div>
             </motion.div>
           </motion.div>
         )}

@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
-import { RefreshCw, Eye, EyeOff, SlidersHorizontal } from 'lucide-react';
+import { RefreshCw, Eye, EyeOff, SlidersHorizontal, ArrowUpRight } from 'lucide-react';
 import api from '@/services/api';
 import { useAuth } from '@/hooks/useAuth';
 import toast from 'react-hot-toast';
@@ -18,18 +18,43 @@ export default function AdminResults() {
   const [refreshing, setRef]    = useState(false);
   const [published, setPublished] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [selectedRound, setSelectedRound] = useState(null);
+  const [promoting, setPromoting] = useState(false);
 
   useEffect(() => { if (!loading) load(); }, [loading]);
 
-  const load = async (r = false) => {
+  const load = async (r = false, roundOverride = selectedRound) => {
     if (r) setRef(true);
     try {
-      const [res, settings] = await Promise.all([api.get('/admin/results'), api.get('/admin/settings')]);
+      const url = roundOverride ? `/admin/results?round=${roundOverride}` : '/admin/results';
+      const [res, settings] = await Promise.all([api.get(url), api.get('/admin/settings')]);
       setResults(res.data);
+      if (!roundOverride && res.data?.selectedRound) setSelectedRound(res.data.selectedRound);
       setPublished(Boolean(settings.data.leaderboardPublished));
     }
     catch { toast.error('Failed to load'); }
     finally { setFetching(false); setRef(false); }
+  };
+
+  const switchRound = (roundNum) => {
+    setSelectedRound(roundNum);
+    load(true, roundNum);
+  };
+
+  const promoteQualifiers = async () => {
+    const activeRound = results?.selectedRound || 1;
+    const nextRound = activeRound + 1;
+    setPromoting(true);
+    try {
+      const { data } = await api.post('/admin/promote-round', { fromRound: activeRound, toRound: nextRound });
+      toast.success(data.message || 'Qualifiers promoted');
+      setSelectedRound(nextRound);
+      load(true, nextRound);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to promote qualifiers');
+    } finally {
+      setPromoting(false);
+    }
   };
 
   const togglePublish = async () => {
@@ -44,7 +69,19 @@ export default function AdminResults() {
 
   if (loading || fetching) return <Loader />;
 
-  const { rankings = [], specialAwards = {}, awards = [], maxScore = 100 } = results || {};
+  const {
+    rankings = [],
+    specialAwards = {},
+    awards = [],
+    criteria = [],
+    maxScore = 40,
+    rounds = [],
+    selectedRound: resRound = 1,
+    roundConfig = null
+  } = results || {};
+  const hasNextRound = rounds.some((r) => r.roundNumber === resRound + 1);
+  const groupNames = roundConfig?.groupNames || [];
+  const qualifyPerGroup = Number(roundConfig?.qualifyPerGroup || 0);
   const awardItems = awards.length
     ? awards
     : [
@@ -84,6 +121,34 @@ export default function AdminResults() {
       }
     >
       <div className="w-full max-w-4xl mx-auto px-5 py-6">
+        {rounds.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div className="flex flex-wrap gap-2">
+              {rounds.map((r) => (
+                <button
+                  key={r.roundNumber}
+                  onClick={() => switchRound(r.roundNumber)}
+                  className={resRound === r.roundNumber ? 'btn-primary' : 'btn-ghost'}
+                  style={{ padding: '6px 12px', fontSize: '12px' }}
+                >
+                  {r.name}
+                </button>
+              ))}
+            </div>
+            {hasNextRound && qualifyPerGroup > 0 && rankings.length > 0 && (
+              <button
+                onClick={promoteQualifiers}
+                disabled={promoting}
+                className="btn-primary"
+                style={{ padding: '6px 12px', fontSize: '12px', gap: '5px' }}
+              >
+                <ArrowUpRight size={12} strokeWidth={2} />
+                {promoting ? 'Promoting…' : `Promote Top ${qualifyPerGroup}${groupNames.length ? ' / Group' : ''} to Round ${resRound + 1}`}
+              </button>
+            )}
+          </div>
+        )}
+
         {rankings.length === 0 ? (
           <div className="text-center py-20">
             <p className="text-sm" style={{ color: 'var(--cream-35)' }}>No scores submitted yet</p>
@@ -119,17 +184,13 @@ export default function AdminResults() {
                       <p className="text-xs truncate" style={{ color: 'var(--cream-35)' }}>
                         {e.team?.projectTitle}
                       </p>
-                      <div className="flex gap-4 mt-2">
-                        {[
-                          ['Innovation', e.avgInnovation],
-                          ['Technical', e.avgTechnical],
-                          ['UI/UX', e.avgUiux]
-                        ].map(([l, v]) => (
-                          <div key={l}>
+                      <div className="flex flex-wrap gap-4 mt-2">
+                        {(criteria.length ? criteria.slice(0, 4) : []).map((c) => (
+                          <div key={c.key}>
                             <span className="text-xs font-semibold mono" style={{ color: 'var(--cream-60)' }}>
-                              {v?.toFixed(0)}
+                              {(e.avgByCriterion?.[c.key] ?? 0).toFixed(1)}
                             </span>
-                            <span className="text-xs ml-1" style={{ color: 'var(--cream-35)' }}>{l}</span>
+                            <span className="text-xs ml-1" style={{ color: 'var(--cream-35)' }}>{c.label}</span>
                           </div>
                         ))}
                       </div>
@@ -144,6 +205,58 @@ export default function AdminResults() {
                 ))}
               </div>
             </section>
+
+            {/* Group Standings */}
+            {groupNames.length > 0 && (
+              <section className="mb-6">
+                <p className="text-xs font-medium uppercase tracking-[0.14em] mb-3"
+                  style={{ color: 'var(--cream-35)' }}>Group Standings</p>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  {groupNames.map((gName) => {
+                    const groupEntries = rankings.filter((r) => r.team?.group === gName);
+                    return (
+                      <div key={gName} className="card-hi p-4">
+                        <div className="flex items-center justify-between mb-3">
+                          <p className="text-xs font-semibold" style={{ color: 'var(--cream)' }}>{gName}</p>
+                          <span className="tag">{groupEntries.length} teams</span>
+                        </div>
+                        {groupEntries.length === 0 ? (
+                          <p className="text-xs" style={{ color: 'var(--cream-35)' }}>No scored teams in {gName}</p>
+                        ) : (
+                          <div className="space-y-1.5">
+                            {groupEntries.map((entry, idx) => {
+                              const qualifies = qualifyPerGroup > 0 && idx < qualifyPerGroup;
+                              return (
+                                <div key={entry.team?._id || idx}
+                                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg"
+                                  style={{ background: 'var(--surface)', border: '1px solid var(--line)' }}>
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <span className="text-xs mono" style={{ color: 'var(--cream-35)', width: '18px' }}>
+                                      {idx + 1}.
+                                    </span>
+                                    <span className="text-xs font-medium truncate" style={{ color: 'var(--cream)' }}>
+                                      {entry.team?.teamName}
+                                    </span>
+                                    {qualifies && (
+                                      <span className="tag shrink-0" style={{ color: '#7fb47a', borderColor: 'rgba(127,180,122,0.3)' }}>
+                                        Qualified
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="text-xs font-semibold mono shrink-0" style={{ color: 'var(--cream-60)' }}>
+                                    {entry.avgTotal.toFixed(1)}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
             {/* Special Awards */}
             <section className="mb-6">

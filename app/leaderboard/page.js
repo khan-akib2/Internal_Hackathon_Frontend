@@ -21,6 +21,7 @@ export default function Leaderboard() {
   const [loading, setLoading]   = useState(true);
   const [refreshing, setRef]    = useState(false);
   const [tab, setTab]           = useState('rankings');
+  const [selectedRound, setSelectedRound] = useState(null);
   const [updated, setUpdated]   = useState(null);
   const [session, setSession]   = useState(null);
 
@@ -45,13 +46,20 @@ export default function Leaderboard() {
     router.push('/');
   };
 
-  const load = async (silent = false) => {
+  const load = async (silent = false, roundOverride = selectedRound) => {
     if (silent) setRef(true); else setLoading(true);
     try {
-      const { data: r } = await api.get('/scores/leaderboard');
+      const url = roundOverride ? `/scores/leaderboard?round=${roundOverride}` : '/scores/leaderboard';
+      const { data: r } = await api.get(url);
       setData(r);
+      if (!roundOverride && r?.selectedRound) setSelectedRound(r.selectedRound);
       setUpdated(new Date());
     } catch {} finally { setLoading(false); setRef(false); }
+  };
+
+  const switchRound = (roundNum) => {
+    setSelectedRound(roundNum);
+    load(true, roundNum);
   };
 
   const showStandings = Boolean(data?.published || data?.preview);
@@ -103,6 +111,21 @@ export default function Leaderboard() {
             >
               <span>Preview mode — hidden from public audience until published</span>
               <span className="tag shrink-0" style={{ color: 'var(--accent)' }}>Draft</span>
+            </div>
+          )}
+
+          {data.rounds?.length > 1 && (
+            <div className="flex flex-wrap gap-2 mb-4">
+              {data.rounds.map((r) => (
+                <button
+                  key={r.roundNumber}
+                  onClick={() => switchRound(r.roundNumber)}
+                  className={data.selectedRound === r.roundNumber ? 'btn-primary' : 'btn-ghost'}
+                  style={{ padding: '6px 12px', fontSize: '12px' }}
+                >
+                  {r.name}
+                </button>
+              ))}
             </div>
           )}
 
@@ -170,25 +193,30 @@ export default function Leaderboard() {
                       </span>
 
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-0.5">
+                        <div className="flex items-center gap-2 mb-0.5 flex-wrap">
                           <p className={`font-medium truncate ${i < 3 ? 'text-sm' : 'text-xs'}`}
                             style={{ color: i < 3 ? 'var(--cream)' : 'var(--cream-60)' }}>
                             {e.team?.teamName}
                           </p>
                           <span className="tag shrink-0">{e.team?.teamId}</span>
+                          {e.team?.group && (
+                            <span className="tag shrink-0" style={{ color: 'var(--accent)', borderColor: 'rgba(192,168,122,0.28)' }}>
+                              {e.team.group}
+                            </span>
+                          )}
                         </div>
                         <p className="text-xs truncate" style={{ color: 'var(--cream-35)' }}>
                           {e.team?.projectTitle}
                         </p>
 
                         {i < 3 && (
-                          <div className="flex gap-3 mt-2">
-                            {[['Innov', e.avgInnovation], ['Tech', e.avgTechnical], ['UI', e.avgUiux]].map(([l, v]) => (
-                              <div key={l} className="flex items-baseline gap-1">
+                          <div className="flex flex-wrap gap-3 mt-2">
+                            {(data.criteria?.length ? data.criteria.slice(0, 4) : []).map((c) => (
+                              <div key={c.key} className="flex items-baseline gap-1">
                                 <span className="text-xs font-semibold mono" style={{ color: 'var(--cream-60)' }}>
-                                  {v?.toFixed(0)}
+                                  {(e.avgByCriterion?.[c.key] ?? 0).toFixed(1)}
                                 </span>
-                                <span className="text-xs" style={{ color: 'var(--cream-35)' }}>{l}</span>
+                                <span className="text-xs" style={{ color: 'var(--cream-35)' }}>{c.label}</span>
                               </div>
                             ))}
                           </div>

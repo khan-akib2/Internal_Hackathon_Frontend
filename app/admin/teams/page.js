@@ -14,7 +14,7 @@ import SidebarShell, { ADMIN_NAV } from '@/components/SidebarShell';
 const EMPTY_FORM = {
   teamName: '', leaderName: '', email: '', institute: '',
   projectTitle: '', problemStatement: '', techStack: '',
-  members: '', prdUrl: '', trdUrl: '', pdfUrl: '',
+  members: '', group: '', rounds: '1', prdUrl: '', trdUrl: '', pdfUrl: '',
   prd: null, trd: null, pdf: null
 };
 
@@ -100,6 +100,8 @@ export default function AdminTeams() {
       problemStatement: team.problemStatement || '',
       techStack: team.techStack || '',
       members: (team.members || []).join(', '),
+      group: team.group || '',
+      rounds: (team.rounds?.length ? team.rounds : [1]).join(', '),
       prdUrl: team.prdUrl || '',
       trdUrl: team.trdUrl || '',
       pdfUrl: team.pdfUrl || '',
@@ -120,7 +122,7 @@ export default function AdminTeams() {
     setSaving(true);
     try {
       const fd = new FormData();
-      ['teamName', 'leaderName', 'email', 'institute', 'projectTitle', 'problemStatement', 'techStack', 'members'].forEach(k => {
+      ['teamName', 'leaderName', 'email', 'institute', 'projectTitle', 'problemStatement', 'techStack', 'members', 'group', 'rounds'].forEach(k => {
         fd.append(k, form[k] ?? '');
       });
       if (form.prd) fd.append('prd', form.prd);
@@ -225,6 +227,14 @@ export default function AdminTeams() {
                     <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1.5 flex-wrap">
                       <span className="tag shrink-0 whitespace-nowrap">{team.teamId}</span>
+                      {team.group && (
+                        <span className="tag shrink-0 whitespace-nowrap" style={{ color: 'var(--accent)', borderColor: 'rgba(192,168,122,0.28)' }}>
+                          {team.group}
+                        </span>
+                      )}
+                      {(team.rounds?.length ? team.rounds : [1]).map((r) => (
+                        <span key={r} className="tag shrink-0 whitespace-nowrap">R{r}</span>
+                      ))}
                     </div>
                     <p className="font-semibold text-sm mb-0.5" style={{ color: 'var(--cream)' }}>
                       {team.teamName}
@@ -352,9 +362,19 @@ export default function AdminTeams() {
                     onChange={e => setForm(p => ({ ...p, techStack: e.target.value }))} />
                 </Row>
                 <Row label="Members" hint="comma-separated">
-                  <input className="field" value={form.members} placeholder="Alice, Bob, Carol"
+                  <input className="field" value={form.members} placeholder="Alice, Bob, Charlie"
                     onChange={e => setForm(p => ({ ...p, members: e.target.value }))} />
                 </Row>
+                <div className="grid grid-cols-2 gap-3">
+                  <Row label="Group" hint="optional">
+                    <input className="field" value={form.group} placeholder="Group A"
+                      onChange={e => setForm(p => ({ ...p, group: e.target.value }))} />
+                  </Row>
+                  <Row label="Rounds" hint="e.g. 1, 2">
+                    <input className="field" value={form.rounds} placeholder="1"
+                      onChange={e => setForm(p => ({ ...p, rounds: e.target.value }))} />
+                  </Row>
+                </div>
                 <Row label="Problem Statement">
                   <textarea className="field" rows={3} value={form.problemStatement}
                     onChange={e => setForm(p => ({ ...p, problemStatement: e.target.value }))}

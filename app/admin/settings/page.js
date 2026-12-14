@@ -9,13 +9,22 @@ import toast from 'react-hot-toast';
 import SidebarShell, { ADMIN_NAV } from '@/components/SidebarShell';
 
 const DEFAULT_CRITERIA = [
-  { key: 'problemSolving',          label: 'Problem Solving',          max: 20 },
-  { key: 'technicalImplementation', label: 'Technical Implementation', max: 20 },
-  { key: 'innovation',              label: 'Innovation',               max: 20 },
-  { key: 'uiux',                    label: 'UI / UX Design',           max: 15 },
-  { key: 'presentation',            label: 'Presentation',             max: 10 },
-  { key: 'scalability',             label: 'Scalability',              max: 10 },
-  { key: 'documentation',           label: 'Documentation',            max: 5  }
+  { key: 'marketFit',    label: 'Market Fit',            max: 10 },
+  { key: 'scalability',  label: 'Scalability',           max: 10 },
+  { key: 'presentation', label: 'Presentation',          max: 10 },
+  { key: 'uiux',         label: 'UI (User Interface)', max: 10 }
+];
+
+const DEFAULT_AWARDS = [
+  { key: 'bestUiux',         label: 'Best UI',           description: 'Excellence in User Interface design',                   criterionKey: 'uiux',         winnerTeamId: '' },
+  { key: 'bestPresentation', label: 'Best Presentation', description: 'Clarity, storytelling, and pitch delivery',             criterionKey: 'presentation', winnerTeamId: '' },
+  { key: 'bestMarketFit',    label: 'Best Market Fit',   description: 'Strongest real-world problem and market alignment',     criterionKey: 'marketFit',    winnerTeamId: '' },
+  { key: 'bestScalability',  label: 'Best Scalability',  description: 'Architecture and growth readiness',                     criterionKey: 'scalability',  winnerTeamId: '' }
+];
+
+const DEFAULT_ROUNDS = [
+  { roundNumber: 1, name: 'Round 1', groupNamesText: 'Group A, Group B', qualifyPerGroup: 3 },
+  { roundNumber: 2, name: 'Round 2 (Finals)', groupNamesText: '', qualifyPerGroup: 0 }
 ];
 
 export default function AdminScoringSettings() {
@@ -23,9 +32,13 @@ export default function AdminScoringSettings() {
   const [fetching, setFetching]   = useState(true);
   const [criteria, setCriteria]   = useState([]);
   const [awards, setAwards]       = useState([]);
+  const [rounds, setRounds]       = useState([]);
+  const [currentRound, setCurrentRound] = useState(1);
   const [teams, setTeams]         = useState([]);
   const [savingScoring, setSavingScoring] = useState(false);
   const [savingAwards, setSavingAwards]   = useState(false);
+  const [savingRounds, setSavingRounds]   = useState(false);
+  const [assigning, setAssigning]         = useState(false);
 
   useEffect(() => {
     if (!loading) load();
@@ -42,6 +55,14 @@ export default function AdminScoringSettings() {
           winnerTeamId: a.winnerTeamId || ''
         }))
       );
+      const loadedRounds = (sRes.data.rounds?.length ? sRes.data.rounds : DEFAULT_ROUNDS).map((r, idx) => ({
+        roundNumber: r.roundNumber || idx + 1,
+        name: r.name || `Round ${idx + 1}`,
+        groupNamesText: Array.isArray(r.groupNames) ? r.groupNames.join(', ') : (r.groupNamesText || ''),
+        qualifyPerGroup: Number(r.qualifyPerGroup || 0)
+      }));
+      setRounds(loadedRounds);
+      setCurrentRound(Number(sRes.data.currentRound || 1));
       setTeams(tRes.data || []);
     } catch {
       toast.error('Failed to load configuration');
@@ -124,6 +145,73 @@ export default function AdminScoringSettings() {
       toast.error(err.response?.data?.message || 'Failed to save award categories');
     } finally {
       setSavingAwards(false);
+    }
+  };
+
+  const updateRound = (idx, field, val) => {
+    setRounds((prev) =>
+      prev.map((r, i) => (i === idx ? { ...r, [field]: field === 'qualifyPerGroup' ? Number(val) : val } : r))
+    );
+  };
+
+  const addRound = () => {
+    setRounds((prev) => [
+      ...prev,
+      { roundNumber: prev.length + 1, name: `Round ${prev.length + 1}`, groupNamesText: '', qualifyPerGroup: 0 }
+    ]);
+  };
+
+  const removeRound = (idx) => {
+    if (rounds.length <= 1) return toast.error('At least one round is required');
+    const next = rounds.filter((_, i) => i !== idx).map((r, i) => ({ ...r, roundNumber: i + 1 }));
+    setRounds(next);
+    if (currentRound > next.length) setCurrentRound(next.length);
+  };
+
+  const resetRounds = () => {
+    setRounds(DEFAULT_ROUNDS.map((r) => ({ ...r })));
+    setCurrentRound(1);
+  };
+
+  const saveRounds = async () => {
+    if (rounds.some((r) => !r.name.trim())) {
+      return toast.error('Every round needs a name');
+    }
+    setSavingRounds(true);
+    try {
+      const payload = rounds.map((r, idx) => ({
+        roundNumber: idx + 1,
+        name: r.name.trim(),
+        groupNames: r.groupNamesText.split(',').map((g) => g.trim()).filter(Boolean),
+        qualifyPerGroup: Math.max(0, Number(r.qualifyPerGroup || 0))
+      }));
+      const { data } = await api.put('/admin/settings/rounds', { rounds: payload, currentRound });
+      setRounds(
+        data.rounds.map((r) => ({
+          roundNumber: r.roundNumber,
+          name: r.name,
+          groupNamesText: (r.groupNames || []).join(', '),
+          qualifyPerGroup: Number(r.qualifyPerGroup || 0)
+        }))
+      );
+      setCurrentRound(data.currentRound);
+      toast.success('Rounds & groups saved');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to save rounds');
+    } finally {
+      setSavingRounds(false);
+    }
+  };
+
+  const autoAssign = async () => {
+    setAssigning(true);
+    try {
+      const { data } = await api.post('/admin/assign-groups', { roundNumber: currentRound });
+      toast.success(data.message || 'Teams assigned to groups');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to assign groups');
+    } finally {
+      setAssigning(false);
     }
   };
 
@@ -236,10 +324,16 @@ export default function AdminScoringSettings() {
               </p>
             </div>
 
-            <button type="button" onClick={addAward} className="btn-ghost"
-              style={{ padding: '6px 12px', fontSize: '12px', gap: '5px' }}>
-              <Plus size={12} strokeWidth={2} /> Add Category
-            </button>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => setAwards(DEFAULT_AWARDS.map((a) => ({ ...a })))} className="btn-ghost"
+                style={{ padding: '6px 12px', fontSize: '12px', gap: '5px' }}>
+                <RotateCcw size={12} strokeWidth={1.75} /> Reset
+              </button>
+              <button type="button" onClick={addAward} className="btn-ghost"
+                style={{ padding: '6px 12px', fontSize: '12px', gap: '5px' }}>
+                <Plus size={12} strokeWidth={2} /> Add Category
+              </button>
+            </div>
           </div>
 
           {awards.length === 0 ? (
@@ -328,6 +422,115 @@ export default function AdminScoringSettings() {
                     style={{ borderColor: 'rgba(6,6,6,0.3)', borderTopColor: '#060606' }} />
                 : <Check size={13} strokeWidth={2} />}
               Save Award Categories
+            </button>
+          </div>
+        </motion.section>
+
+        {/* ── Competition Rounds & Groups ── */}
+        <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}
+          className="card-hi p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div>
+              <h2 className="text-sm font-semibold" style={{ color: 'var(--cream)' }}>
+                Rounds & Group Structure
+              </h2>
+              <p className="text-xs mt-1" style={{ color: 'var(--cream-35)' }}>
+                Add or remove rounds, configure groups, and set how many top teams qualify per group.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={resetRounds} className="btn-ghost"
+                style={{ padding: '6px 12px', fontSize: '12px', gap: '5px' }}>
+                <RotateCcw size={12} strokeWidth={1.75} /> Reset
+              </button>
+              <button type="button" onClick={addRound} className="btn-ghost"
+                style={{ padding: '6px 12px', fontSize: '12px', gap: '5px' }}>
+                <Plus size={12} strokeWidth={2} /> Add Round
+              </button>
+            </div>
+          </div>
+
+          <div className="mb-4">
+            <label className="block text-[11px] font-medium mb-1.5" style={{ color: 'var(--cream-35)' }}>
+              Active Judging Round
+            </label>
+            <select className="field" value={currentRound}
+              onChange={(e) => setCurrentRound(Number(e.target.value))}>
+              {rounds.map((r, idx) => (
+                <option key={`active-${idx}`} value={idx + 1}>
+                  Round {idx + 1}: {r.name || `Round ${idx + 1}`}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-3 mb-5">
+            {rounds.map((round, idx) => (
+              <div key={`round-${idx}`}
+                className="p-4 rounded-xl space-y-3"
+                style={{ background: 'var(--surface)', border: '1px solid var(--line)' }}>
+                <div className="flex items-center gap-2.5">
+                  <span className="tag shrink-0">Round {idx + 1}</span>
+                  <input
+                    className="field flex-1"
+                    placeholder="Round name (e.g. Round 1)"
+                    value={round.name}
+                    onChange={(e) => updateRound(idx, 'name', e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeRound(idx)}
+                    className="btn-ghost shrink-0"
+                    style={{ padding: '11px 11px', color: '#dc6b6b', borderColor: 'rgba(220,107,107,0.2)' }}
+                    aria-label="Remove round"
+                  >
+                    <Trash2 size={13} strokeWidth={1.5} />
+                  </button>
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-medium mb-1" style={{ color: 'var(--cream-35)' }}>
+                      Group names (comma-separated, leave blank for no groups)
+                    </label>
+                    <input
+                      className="field"
+                      placeholder="Group A, Group B"
+                      value={round.groupNamesText}
+                      onChange={(e) => updateRound(idx, 'groupNamesText', e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium mb-1" style={{ color: 'var(--cream-35)' }}>
+                      Top qualifiers per group (0 = final round)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      className="field mono"
+                      value={round.qualifyPerGroup}
+                      onChange={(e) => updateRound(idx, 'qualifyPerGroup', e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button type="button" onClick={autoAssign} disabled={assigning} className="btn-ghost"
+              style={{ padding: '9px 16px', fontSize: '12px', gap: '6px' }}>
+              {assigning ? 'Assigning…' : `Auto-Assign Teams to Round ${currentRound} Groups`}
+            </button>
+            <button type="button" onClick={saveRounds} disabled={savingRounds} className="btn-primary"
+              style={{ padding: '9px 18px', fontSize: '13px', gap: '6px' }}>
+              {savingRounds
+                ? <span className="w-3.5 h-3.5 border rounded-full animate-spin"
+                    style={{ borderColor: 'rgba(6,6,6,0.3)', borderTopColor: '#060606' }} />
+                : <Check size={13} strokeWidth={2} />}
+              Save Rounds & Groups
             </button>
           </div>
         </motion.section>
