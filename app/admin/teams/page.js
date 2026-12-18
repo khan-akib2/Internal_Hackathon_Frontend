@@ -32,6 +32,8 @@ export default function AdminTeams() {
   const [selectedIds, setSelectedIds] = useState([]);
   const [confirmBulk, setConfirmBulk] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [clearScoresTeam, setClearScoresTeam] = useState(null);
+  const [clearingScores, setClearingScores] = useState(false);
 
   useEffect(() => { if (!loading) load(); }, [loading]);
 
@@ -87,6 +89,20 @@ export default function AdminTeams() {
       toast.error(err.response?.data?.message || 'Bulk delete failed');
     } finally {
       setBulkDeleting(false);
+    }
+  };
+
+  const clearTeamScores = async () => {
+    if (!clearScoresTeam) return;
+    setClearingScores(true);
+    try {
+      const { data } = await api.delete(`/teams/${clearScoresTeam._id}/scores`);
+      toast.success(data.message || 'Team scores cleared');
+      setClearScoresTeam(null);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to clear scores');
+    } finally {
+      setClearingScores(false);
     }
   };
 
@@ -432,6 +448,7 @@ export default function AdminTeams() {
         onClose={() => setViewTeam(null)}
         onOpenDoc={setActiveDoc}
         onEdit={(t) => { setViewTeam(null); openEdit(t); }}
+        onClearScores={(t) => { setViewTeam(null); setClearScoresTeam(t); }}
       />
 
       <DocumentViewer doc={activeDoc} onClose={() => setActiveDoc(null)} />
@@ -454,6 +471,16 @@ export default function AdminTeams() {
         loading={bulkDeleting}
         onConfirm={bulkDelete}
         onCancel={() => setConfirmBulk(false)}
+      />
+
+      <ConfirmModal
+        open={Boolean(clearScoresTeam)}
+        title="Clear team scores?"
+        message={clearScoresTeam ? `Remove all submitted scores for "${clearScoresTeam.teamName}"? This action cannot be undone.` : ''}
+        confirmLabel="Clear scores"
+        loading={clearingScores}
+        onConfirm={clearTeamScores}
+        onCancel={() => setClearScoresTeam(null)}
       />
     </SidebarShell>
   );

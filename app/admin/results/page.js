@@ -3,23 +3,26 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
-import { RefreshCw, Eye, EyeOff, SlidersHorizontal, ArrowUpRight } from 'lucide-react';
+import { RefreshCw, Eye, EyeOff, SlidersHorizontal, ArrowUpRight, RotateCcw } from 'lucide-react';
 import api from '@/services/api';
 import { useAuth } from '@/hooks/useAuth';
 import toast from 'react-hot-toast';
 import SidebarShell, { ADMIN_NAV } from '@/components/SidebarShell';
+import ConfirmModal from '@/components/ConfirmModal';
 
 const PLACE = ['01', '02', '03'];
 
 export default function AdminResults() {
   const { user, loading, logout } = useAuth('admin');
-  const [results, setResults]   = useState(null);
+  const [results, setResults] = useState(null);
   const [fetching, setFetching] = useState(true);
-  const [refreshing, setRef]    = useState(false);
+  const [refreshing, setRef] = useState(false);
   const [published, setPublished] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [selectedRound, setSelectedRound] = useState(null);
   const [promoting, setPromoting] = useState(false);
+  const [clearTarget, setClearTarget] = useState(null);
+  const [clearing, setClearing] = useState(false);
 
   useEffect(() => { if (!loading) load(); }, [loading]);
 
@@ -67,6 +70,21 @@ export default function AdminResults() {
     finally { setPublishing(false); }
   };
 
+  const clearTeamScores = async () => {
+    if (!clearTarget) return;
+    setClearing(true);
+    try {
+      const { data } = await api.delete(`/teams/${clearTarget.teamId}/scores?round=${clearTarget.round}`);
+      toast.success(data.message || 'Scores cleared');
+      setClearTarget(null);
+      load(true, clearTarget.round);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to clear scores');
+    } finally {
+      setClearing(false);
+    }
+  };
+
   if (loading || fetching) return <Loader />;
 
   const {
@@ -85,11 +103,11 @@ export default function AdminResults() {
   const awardItems = awards.length
     ? awards
     : [
-        { key: 'bestUiux',          label: 'Best UI/UX',         team: specialAwards.bestUiux?.team,          score: specialAwards.bestUiux?.avgUiux },
-        { key: 'bestTechnical',     label: 'Best Technical',     team: specialAwards.bestTechnical?.team,     score: specialAwards.bestTechnical?.avgTechnical },
-        { key: 'mostInnovative',    label: 'Most Innovative',    team: specialAwards.mostInnovative?.team,    score: specialAwards.mostInnovative?.avgInnovation },
-        { key: 'bestDocumentation', label: 'Best Documentation', team: specialAwards.bestDocumentation?.team, score: specialAwards.bestDocumentation?.avgDocumentation }
-      ];
+      { key: 'bestUiux', label: 'Best UI/UX', team: specialAwards.bestUiux?.team, score: specialAwards.bestUiux?.avgUiux },
+      { key: 'bestTechnical', label: 'Best Technical', team: specialAwards.bestTechnical?.team, score: specialAwards.bestTechnical?.avgTechnical },
+      { key: 'mostInnovative', label: 'Most Innovative', team: specialAwards.mostInnovative?.team, score: specialAwards.mostInnovative?.avgInnovation },
+      { key: 'bestDocumentation', label: 'Best Documentation', team: specialAwards.bestDocumentation?.team, score: specialAwards.bestDocumentation?.avgDocumentation }
+    ];
   const top3 = rankings.slice(0, 3);
   const rest = rankings.slice(3);
 
@@ -108,7 +126,7 @@ export default function AdminResults() {
             style={{ padding: '6px 12px', fontSize: '12px', gap: '5px' }}>
             {publishing
               ? <span className="w-3 h-3 border rounded-full animate-spin"
-                  style={{ borderColor: 'rgba(242,234,216,0.2)', borderTopColor: 'currentColor' }} />
+                style={{ borderColor: 'rgba(242,234,216,0.2)', borderTopColor: 'currentColor' }} />
               : published ? <Eye size={12} strokeWidth={2} /> : <EyeOff size={12} strokeWidth={2} />}
             <span>{published ? 'Published' : 'Publish Leaderboard'}</span>
           </button>
@@ -195,11 +213,25 @@ export default function AdminResults() {
                         ))}
                       </div>
                     </div>
-                    <div className="text-right shrink-0">
-                      <p className="font-semibold mono" style={{ fontSize: '1.5rem', color: 'var(--cream)', letterSpacing: '-0.04em' }}>
-                        {e.avgTotal.toFixed(1)}
-                      </p>
-                      <p className="text-xs" style={{ color: 'var(--cream-35)' }}>{e.judgeCount}j avg</p>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <div className="text-right">
+                        <p className="font-semibold mono" style={{ fontSize: '1.5rem', color: 'var(--cream)', letterSpacing: '-0.04em' }}>
+                          {e.avgTotal.toFixed(1)}
+                        </p>
+                        <p className="text-xs" style={{ color: 'var(--cream-35)' }}>{e.judgeCount}j avg</p>
+                      </div>
+                      {e.team?._id && (
+                        <button
+                          type="button"
+                          title="Clear scores"
+                          aria-label={`Clear scores for ${e.team?.teamName}`}
+                          onClick={() => setClearTarget({ teamId: e.team._id, teamName: e.team.teamName, round: resRound })}
+                          className="btn-ghost"
+                          style={{ padding: '7px 9px', color: '#dc6b6b', borderColor: 'rgba(220,107,107,0.2)' }}
+                        >
+                          <RotateCcw size={13} strokeWidth={1.5} />
+                        </button>
+                      )}
                     </div>
                   </motion.div>
                 ))}
@@ -319,9 +351,23 @@ export default function AdminResults() {
                           </p>
                         </div>
                       </div>
-                      <p className="text-sm font-semibold mono" style={{ color: 'var(--cream-35)' }}>
-                        {e.avgTotal.toFixed(1)}
-                      </p>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <p className="text-sm font-semibold mono" style={{ color: 'var(--cream-35)' }}>
+                          {e.avgTotal.toFixed(1)}
+                        </p>
+                        {e.team?._id && (
+                          <button
+                            type="button"
+                            title="Clear scores"
+                            aria-label={`Clear scores for ${e.team?.teamName}`}
+                            onClick={() => setClearTarget({ teamId: e.team._id, teamName: e.team.teamName, round: resRound })}
+                            className="btn-ghost"
+                            style={{ padding: '6px 8px', color: '#dc6b6b', borderColor: 'rgba(220,107,107,0.2)' }}
+                          >
+                            <RotateCcw size={12} strokeWidth={1.5} />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -330,6 +376,16 @@ export default function AdminResults() {
           </>
         )}
       </div>
+
+      <ConfirmModal
+        open={Boolean(clearTarget)}
+        title="Clear team scores?"
+        message={clearTarget ? `Remove all Round ${clearTarget.round} scores for "${clearTarget.teamName}"? This action cannot be undone.` : ''}
+        confirmLabel="Clear scores"
+        loading={clearing}
+        onConfirm={clearTeamScores}
+        onCancel={() => setClearTarget(null)}
+      />
     </SidebarShell>
   );
 }

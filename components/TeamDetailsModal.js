@@ -2,13 +2,14 @@
 
 import { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, FileText, Pencil } from 'lucide-react';
+import { X, FileText, Pencil, RotateCcw } from 'lucide-react';
 
 export default function TeamDetailsModal({
   team,
   onClose,
   onOpenDoc,
   onEdit,
+  onClearScores,
   submittedScore = null,
   maxScore = 100
 }) {
@@ -79,6 +80,16 @@ export default function TeamDetailsModal({
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
+                {onClearScores && (
+                  <button
+                    type="button"
+                    onClick={() => onClearScores(team)}
+                    className="btn-ghost"
+                    style={{ padding: '6px 10px', fontSize: '12px', gap: '5px', color: '#dc6b6b', borderColor: 'rgba(220,107,107,0.25)' }}
+                  >
+                    <RotateCcw size={12} strokeWidth={1.5} /> Clear scores
+                  </button>
+                )}
                 {onEdit && (
                   <button
                     type="button"

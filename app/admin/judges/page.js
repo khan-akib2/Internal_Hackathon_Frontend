@@ -9,6 +9,18 @@ import toast from 'react-hot-toast';
 import ConfirmModal from '@/components/ConfirmModal';
 import SidebarShell, { ADMIN_NAV } from '@/components/SidebarShell';
 
+function getAssignedForRound(judge, roundNum) {
+  const key = String(roundNum);
+  const ra = judge?.roundAssignments;
+  if (ra && Array.isArray(ra[key])) {
+    return ra[key].map((t) => (t?._id || t).toString()).filter(Boolean);
+  }
+  if (Number(roundNum) === 1) {
+    return (judge?.assignedTeams || []).map((t) => (t?._id || t).toString()).filter(Boolean);
+  }
+  return [];
+}
+
 export default function AdminJudges() {
   const { user, loading, logout } = useAuth('admin');
   const [judges, setJudges]       = useState([]);
@@ -22,23 +34,39 @@ export default function AdminJudges() {
   const [assignJudge, setAssignJudge]   = useState(null);
   const [selectedTeamIds, setSelectedTeamIds] = useState([]);
   const [groupFilter, setGroupFilter]   = useState('ALL');
+  const [assignRound, setAssignRound]   = useState(1);
+  const [rounds, setRounds]             = useState([]);
+  const [currentRound, setCurrentRound] = useState(1);
   const [savingAssign, setSavingAssign] = useState(false);
 
   useEffect(() => { if (!loading) load(); }, [loading]);
 
   const load = async () => {
     try {
-      const [jRes, tRes] = await Promise.all([api.get('/admin/judges'), api.get('/teams')]);
+      const [jRes, tRes, sRes] = await Promise.all([
+        api.get('/admin/judges'),
+        api.get('/teams'),
+        api.get('/admin/settings')
+      ]);
       setJudges(jRes.data);
       setTeams(tRes.data || []);
+      setRounds(sRes.data?.rounds || []);
+      setCurrentRound(Number(sRes.data?.currentRound || 1));
     } catch { toast.error('Failed'); }
   };
 
   const openAssign = (judge) => {
-    const ids = (judge.assignedTeams || []).map((t) => t?._id || t).filter(Boolean);
-    setSelectedTeamIds(ids);
+    const initialRound = currentRound || 1;
+    setAssignRound(initialRound);
+    setSelectedTeamIds(getAssignedForRound(judge, initialRound));
     setGroupFilter('ALL');
     setAssignJudge(judge);
+  };
+
+  const switchAssignRound = (roundNum) => {
+    setAssignRound(roundNum);
+    setSelectedTeamIds(getAssignedForRound(assignJudge, roundNum));
+    setGroupFilter('ALL');
   };
 
   const toggleTeamAssign = (teamId) => {
@@ -51,7 +79,10 @@ export default function AdminJudges() {
     if (!assignJudge) return;
     setSavingAssign(true);
     try {
-      const { data } = await api.put(`/admin/judges/${assignJudge._id}/teams`, { teamIds: selectedTeamIds });
+      const { data } = await api.put(`/admin/judges/${assignJudge._id}/teams`, {
+        teamIds: selectedTeamIds,
+        roundNumber: assignRound
+      });
       setJudges((prev) => prev.map((j) => (j._id === assignJudge._id ? data.judge : j)));
       toast.success(data.message || 'Teams assigned');
       setAssignJudge(null);
@@ -140,7 +171,7 @@ export default function AdminJudges() {
                     {j.isActive ? 'Active' : 'Inactive'}
                   </span>
                   <span className="tag">
-                    {(j.assignedTeams || []).length} team{(j.assignedTeams || []).length === 1 ? '' : 's'}
+                    {getAssignedForRound(j, currentRound).length} team{getAssignedForRound(j, currentRound).length === 1 ? '' : 's'} · R{currentRound}
                   </span>
                 </div>
                 <p className="text-xs mt-0.5" style={{ color: 'var(--cream-35)' }}>{j.email}</p>
@@ -245,7 +276,7 @@ export default function AdminJudges() {
                     Assign Teams — {assignJudge.name}
                   </p>
                   <p className="text-xs mt-0.5" style={{ color: 'var(--cream-35)' }}>
-                    {selectedTeamIds.length} of {teams.length} teams selected
+                    {selectedTeamIds.length} selected for Round {assignRound}
                   </p>
                 </div>
                 <button onClick={() => setAssignJudge(null)} style={{ color: 'var(--cream-35)', lineHeight: 0 }}>
@@ -254,19 +285,33 @@ export default function AdminJudges() {
               </div>
 
               {(() => {
-                const groups = Array.from(new Set(teams.map(t => t.group).filter(Boolean)));
-                const visibleTeams = groupFilter === 'ALL'
-                  ? teams
-                  : teams.filter(t => t.group === groupFilter);
+                const roundTeams = teams.filter(t => {
+                  const tRounds = Array.isArray(t.rounds) && t.rounds.length ? t.rounds : [1];
+                  return tRounds.includes(assignRound);
+                });
+                const groups = Array.from(new Set(roundTeams.map(t => t.group).filter(Boolean))).sort();
+                const visibleTeams = roundTeams.filter(t => groupFilter === 'ALL' || t.group === groupFilter);
                 return (
                   <>
+                    {rounds.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 mb-2.5">
+                        {rounds.map(r => (
+                          <button key={r.roundNumber} type="button" onClick={() => switchAssignRound(r.roundNumber)}
+                            className={assignRound === r.roundNumber ? 'btn-primary' : 'btn-ghost'}
+                            style={{ padding: '4px 10px', fontSize: '11px' }}>
+                            {r.name}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                       <div className="flex flex-wrap gap-1.5">
                         {['ALL', ...groups].map(g => (
                           <button key={g} type="button" onClick={() => setGroupFilter(g)}
                             className={groupFilter === g ? 'btn-primary' : 'btn-ghost'}
                             style={{ padding: '4px 10px', fontSize: '11px' }}>
-                            {g === 'ALL' ? 'All' : g}
+                            {g === 'ALL' ? 'All Groups' : g}
                           </button>
                         ))}
                       </div>
@@ -274,7 +319,7 @@ export default function AdminJudges() {
                         <button type="button"
                           onClick={() => setSelectedTeamIds(prev => Array.from(new Set([...prev, ...visibleTeams.map(t => t._id)])))}
                           className="btn-ghost" style={{ padding: '4px 9px', fontSize: '11px' }}>
-                          Select shown
+                          Select shown ({visibleTeams.length})
                         </button>
                         <button type="button"
                           onClick={() => {
@@ -289,10 +334,11 @@ export default function AdminJudges() {
 
                     <div className="flex-1 overflow-y-auto space-y-1.5 pr-1 mb-4">
                       {visibleTeams.length === 0 ? (
-                        <p className="text-xs text-center py-8" style={{ color: 'var(--cream-35)' }}>No teams available</p>
+                        <p className="text-xs text-center py-8" style={{ color: 'var(--cream-35)' }}>No teams match these filters</p>
                       ) : (
                         visibleTeams.map(t => {
                           const checked = selectedTeamIds.includes(t._id);
+                          const tRounds = Array.isArray(t.rounds) && t.rounds.length ? t.rounds : [1];
                           return (
                             <button key={t._id} type="button" onClick={() => toggleTeamAssign(t._id)}
                               className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors"
@@ -315,6 +361,13 @@ export default function AdminJudges() {
                                     {t.teamId}{t.group ? ` · ${t.group}` : ''}
                                   </p>
                                 </div>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                {tRounds.map(r => (
+                                  <span key={r} className="tag" style={r > 1 ? { color: 'var(--accent)', borderColor: 'rgba(192,168,122,0.3)' } : undefined}>
+                                    R{r}
+                                  </span>
+                                ))}
                               </div>
                             </button>
                           );
