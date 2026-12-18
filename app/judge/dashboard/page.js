@@ -63,7 +63,7 @@ export default function JudgeDashboard() {
       setCategories(activeCats);
       setScores(buildEmpty(activeCats));
       const roundTeams = (tr.data || []).filter((t) => {
-        const rList = Array.isArray(t.rounds) && t.rounds.length ? t.rounds : [1];
+        const rList = Array.isArray(t.rounds) ? t.rounds : [1];
         return rList.includes(activeRound);
       });
       setTeams(roundTeams);

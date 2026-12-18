@@ -97,6 +97,9 @@ export default function AdminTeams() {
     setClearingScores(true);
     try {
       const { data } = await api.delete(`/teams/${clearScoresTeam._id}/scores`);
+      if (data.team) {
+        setTeams(p => p.map(t => t._id === data.team._id ? data.team : t));
+      }
       toast.success(data.message || 'Team scores cleared');
       setClearScoresTeam(null);
     } catch (err) {
@@ -117,7 +120,7 @@ export default function AdminTeams() {
       techStack: team.techStack || '',
       members: (team.members || []).join(', '),
       group: team.group || '',
-      rounds: (team.rounds?.length ? team.rounds : [1]).join(', '),
+      rounds: (Array.isArray(team.rounds) ? team.rounds : [1]).join(', '),
       prdUrl: team.prdUrl || '',
       trdUrl: team.trdUrl || '',
       pdfUrl: team.pdfUrl || '',
@@ -248,9 +251,13 @@ export default function AdminTeams() {
                           {team.group}
                         </span>
                       )}
-                      {(team.rounds?.length ? team.rounds : [1]).map((r) => (
-                        <span key={r} className="tag shrink-0 whitespace-nowrap">R{r}</span>
-                      ))}
+                      {(Array.isArray(team.rounds) ? team.rounds : [1]).length === 0 ? (
+                        <span className="tag shrink-0 whitespace-nowrap" style={{ color: 'var(--cream-35)' }}>No rounds</span>
+                      ) : (
+                        (Array.isArray(team.rounds) ? team.rounds : [1]).map((r) => (
+                          <span key={r} className="tag shrink-0 whitespace-nowrap">R{r}</span>
+                        ))
+                      )}
                     </div>
                     <p className="font-semibold text-sm mb-0.5" style={{ color: 'var(--cream)' }}>
                       {team.teamName}
@@ -476,7 +483,7 @@ export default function AdminTeams() {
       <ConfirmModal
         open={Boolean(clearScoresTeam)}
         title="Clear team scores?"
-        message={clearScoresTeam ? `Remove all submitted scores for "${clearScoresTeam.teamName}"? This action cannot be undone.` : ''}
+        message={clearScoresTeam ? `Remove all submitted scores for "${clearScoresTeam.teamName}" and remove it from all rounds? This action cannot be undone.` : ''}
         confirmLabel="Clear scores"
         loading={clearingScores}
         onConfirm={clearTeamScores}

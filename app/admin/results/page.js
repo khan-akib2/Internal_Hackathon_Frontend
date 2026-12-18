@@ -380,7 +380,7 @@ export default function AdminResults() {
       <ConfirmModal
         open={Boolean(clearTarget)}
         title="Clear team scores?"
-        message={clearTarget ? `Remove all Round ${clearTarget.round} scores for "${clearTarget.teamName}"? This action cannot be undone.` : ''}
+        message={clearTarget ? `Remove Round ${clearTarget.round} scores for "${clearTarget.teamName}" and remove it from all rounds? This action cannot be undone.` : ''}
         confirmLabel="Clear scores"
         loading={clearing}
         onConfirm={clearTeamScores}

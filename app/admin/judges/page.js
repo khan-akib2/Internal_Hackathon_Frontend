@@ -9,16 +9,21 @@ import toast from 'react-hot-toast';
 import ConfirmModal from '@/components/ConfirmModal';
 import SidebarShell, { ADMIN_NAV } from '@/components/SidebarShell';
 
-function getAssignedForRound(judge, roundNum) {
+function getAssignedForRound(judge, roundNum, teams = []) {
   const key = String(roundNum);
   const ra = judge?.roundAssignments;
+  let rawIds = [];
   if (ra && Array.isArray(ra[key])) {
-    return ra[key].map((t) => (t?._id || t).toString()).filter(Boolean);
+    rawIds = ra[key].map((t) => (t?._id || t).toString()).filter(Boolean);
+  } else if (Number(roundNum) === 1) {
+    rawIds = (judge?.assignedTeams || []).map((t) => (t?._id || t).toString()).filter(Boolean);
   }
-  if (Number(roundNum) === 1) {
-    return (judge?.assignedTeams || []).map((t) => (t?._id || t).toString()).filter(Boolean);
-  }
-  return [];
+  const validForRound = new Set(
+    teams
+      .filter((t) => (Array.isArray(t.rounds) ? t.rounds : [1]).includes(roundNum))
+      .map((t) => t._id)
+  );
+  return rawIds.filter((id) => validForRound.has(id));
 }
 
 export default function AdminJudges() {
@@ -58,14 +63,14 @@ export default function AdminJudges() {
   const openAssign = (judge) => {
     const initialRound = currentRound || 1;
     setAssignRound(initialRound);
-    setSelectedTeamIds(getAssignedForRound(judge, initialRound));
+    setSelectedTeamIds(getAssignedForRound(judge, initialRound, teams));
     setGroupFilter('ALL');
     setAssignJudge(judge);
   };
 
   const switchAssignRound = (roundNum) => {
     setAssignRound(roundNum);
-    setSelectedTeamIds(getAssignedForRound(assignJudge, roundNum));
+    setSelectedTeamIds(getAssignedForRound(assignJudge, roundNum, teams));
     setGroupFilter('ALL');
   };
 
@@ -170,9 +175,20 @@ export default function AdminJudges() {
                   <span className="tag" style={j.isActive ? { color: '#7fb47a', background: 'rgba(127,180,122,0.1)' } : {}}>
                     {j.isActive ? 'Active' : 'Inactive'}
                   </span>
-                  <span className="tag">
-                    {getAssignedForRound(j, currentRound).length} team{getAssignedForRound(j, currentRound).length === 1 ? '' : 's'} · R{currentRound}
-                  </span>
+                  {(rounds.length ? rounds : [{ roundNumber: currentRound }]).map((r) => {
+                    const cnt = getAssignedForRound(j, r.roundNumber, teams).length;
+                    const isActiveRound = r.roundNumber === currentRound;
+                    if (!isActiveRound && cnt === 0) return null;
+                    return (
+                      <span
+                        key={r.roundNumber}
+                        className="tag"
+                        style={isActiveRound ? { color: 'var(--accent)', borderColor: 'rgba(192,168,122,0.28)' } : undefined}
+                      >
+                        {cnt} team{cnt === 1 ? '' : 's'} · R{r.roundNumber}
+                      </span>
+                    );
+                  })}
                 </div>
                 <p className="text-xs mt-0.5" style={{ color: 'var(--cream-35)' }}>{j.email}</p>
               </div>
@@ -286,7 +302,7 @@ export default function AdminJudges() {
 
               {(() => {
                 const roundTeams = teams.filter(t => {
-                  const tRounds = Array.isArray(t.rounds) && t.rounds.length ? t.rounds : [1];
+                  const tRounds = Array.isArray(t.rounds) ? t.rounds : [1];
                   return tRounds.includes(assignRound);
                 });
                 const groups = Array.from(new Set(roundTeams.map(t => t.group).filter(Boolean))).sort();
@@ -338,7 +354,7 @@ export default function AdminJudges() {
                       ) : (
                         visibleTeams.map(t => {
                           const checked = selectedTeamIds.includes(t._id);
-                          const tRounds = Array.isArray(t.rounds) && t.rounds.length ? t.rounds : [1];
+                          const tRounds = Array.isArray(t.rounds) ? t.rounds : [1];
                           return (
                             <button key={t._id} type="button" onClick={() => toggleTeamAssign(t._id)}
                               className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors"
