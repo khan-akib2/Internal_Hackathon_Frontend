@@ -10,20 +10,20 @@ import Link from 'next/link';
  */
 export default function Logo({ size = 'md', showText = true, href, className = '' }) {
   const dims = {
-    sm: { img: 28, title: '13px', sub: '10px' },
-    md: { img: 36, title: '14px', sub: '11px' },
-    lg: { img: 52, title: '18px', sub: '12px' },
-    xl: { img: 80, title: '24px', sub: '13px' }
+    sm: { w: 44, h: 28, title: '13px', sub: '10px' },
+    md: { w: 58, h: 36, title: '14px', sub: '11px' },
+    lg: { w: 82, h: 52, title: '18px', sub: '12px' },
+    xl: { w: 126, h: 80, title: '24px', sub: '13px' }
   }[size];
 
   const content = (
     <div className={`flex items-center gap-3 ${className}`} style={{ userSelect: 'none' }}>
-      <div style={{ width: dims.img, height: dims.img, position: 'relative', flexShrink: 0 }}>
+      <div style={{ width: dims.w, height: dims.h, position: 'relative', flexShrink: 0, borderRadius: '6px', overflow: 'hidden' }}>
         <Image
           src="/logo.png"
           alt="NexHack2.0 Hackathon 2026"
           fill
-          sizes={`${dims.img}px`}
+          sizes={`${dims.w}px`}
           style={{ objectFit: 'contain' }}
           priority
         />
