@@ -113,8 +113,10 @@ export default function AdminResults() {
   } = results || {};
   const hasNextRound = rounds.some((r) => r.roundNumber === resRound + 1);
   const groupNames = roundConfig?.groupNames || [];
-  const qualifierCount = 6;
-  const qualifiedTeamIds = new Set(rankings.slice(0, qualifierCount).map((r) => r.team?._id).filter(Boolean));
+  const qualifierCount = Math.max(1, Number(roundConfig?.qualifyPerGroup || 6));
+  const qualifiedTeamIds = new Set(
+    hasNextRound ? rankings.slice(0, qualifierCount).map((r) => r.team?._id).filter(Boolean) : []
+  );
   const awardItems = awards.length
     ? awards
     : [
@@ -208,11 +210,16 @@ export default function AdminResults() {
                       {PLACE[i]}
                     </span>
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-0.5">
+                      <div className="flex items-center gap-2 mb-0.5 flex-wrap">
                         <p className="font-semibold truncate text-sm" style={{ color: 'var(--cream)' }}>
                           {e.team?.teamName}
                         </p>
                         <span className="tag shrink-0">{e.team?.teamId}</span>
+                        {qualifiedTeamIds.has(e.team?._id) && (
+                          <span className="tag shrink-0" style={{ color: '#7fb47a', borderColor: 'rgba(127,180,122,0.3)' }}>
+                            Qualified
+                          </span>
+                        )}
                       </div>
                       <p className="text-xs truncate" style={{ color: 'var(--cream-35)' }}>
                         {e.team?.projectTitle}
@@ -414,10 +421,15 @@ export default function AdminResults() {
                         <span className="text-xs mono font-medium w-6" style={{ color: 'var(--cream-35)' }}>
                           {String(i + 4).padStart(2, '0')}
                         </span>
-                        <div>
+                        <div className="flex items-center gap-2 flex-wrap">
                           <p className="text-sm font-medium" style={{ color: 'var(--cream-60)' }}>
                             {e.team?.teamName}
                           </p>
+                          {qualifiedTeamIds.has(e.team?._id) && (
+                            <span className="tag shrink-0" style={{ color: '#7fb47a', borderColor: 'rgba(127,180,122,0.3)' }}>
+                              Qualified
+                            </span>
+                          )}
                         </div>
                       </div>
                       <div className="flex items-center gap-3 shrink-0">

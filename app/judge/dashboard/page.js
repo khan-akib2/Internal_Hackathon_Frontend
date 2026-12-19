@@ -35,9 +35,10 @@ export default function JudgeDashboard() {
   const [undoingId, setUndoingId] = useState(null);
   const [detailTeam, setDetailTeam] = useState(null);
   const [activeDoc, setActiveDoc]   = useState(null);
+  const [activeRoundLabel, setActiveRoundLabel] = useState('Round 1');
 
   const maxTotal = categories.reduce((s, c) => s + Number(c.max || 0), 0);
-  const total    = categories.reduce((s, c) => s + Number(scores[c.key] || 0), 0);
+  const total    = Math.round(categories.reduce((s, c) => s + Number(scores[c.key] || 0), 0) * 100) / 100;
   const scored   = Object.keys(scoredMap).length;
   const pct      = teams.length ? Math.min(100, Math.max(0, Math.round((scored / teams.length) * 100))) : 0;
   const remaining = Math.max(0, teams.length - scored);
@@ -61,6 +62,8 @@ export default function JudgeDashboard() {
       ]);
       const activeCats = cr.data?.criteria?.length ? cr.data.criteria : DEFAULT_CATEGORIES;
       const activeRound = Number(cr.data?.currentRound || 1);
+      const roundObj = (cr.data?.rounds || []).find((r) => r.roundNumber === activeRound);
+      setActiveRoundLabel(roundObj?.name || `Round ${activeRound}`);
       setCategories(activeCats);
       setScores(buildEmpty(activeCats));
       const roundTeams = (tr.data || []).filter((t) => {
@@ -193,7 +196,7 @@ export default function JudgeDashboard() {
                   className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-xs transition-colors"
                   style={{ color: 'var(--cream-35)' }}>
                   <span className="truncate">{t.teamName}</span>
-                  <span className="mono shrink-0">{scoredMap[t._id]?.totalScore}</span>
+                  <span className="mono shrink-0">{formatScore(scoredMap[t._id]?.totalScore ?? 0)}</span>
                 </button>
               ))}
             </div>
@@ -212,7 +215,7 @@ export default function JudgeDashboard() {
       onLogout={logout}
       homeHref="/judge/dashboard"
       title={view === 'score' && selected ? selected.teamName : 'Judge Dashboard'}
-      subtitle={view === 'score' && selected ? selected.projectTitle : `${scored} of ${teams.length} evaluated`}
+      subtitle={view === 'score' && selected ? selected.projectTitle : `${activeRoundLabel} · ${scored} of ${teams.length} evaluated`}
       headerLeft={
         view === 'score' ? (
           <motion.button initial={{ opacity: 0 }} animate={{ opacity: 1 }}
@@ -337,7 +340,9 @@ export default function JudgeDashboard() {
             {teams.length === 0 && (
               <div className="text-center py-16">
                 <Users size={28} strokeWidth={1} style={{ color: 'var(--cream-35)', margin: '0 auto 12px' }} />
-                <p className="text-sm" style={{ color: 'var(--cream-35)' }}>No teams assigned to you yet</p>
+                <p className="text-sm" style={{ color: 'var(--cream-35)' }}>
+                  No teams assigned to you for {activeRoundLabel} yet
+                </p>
               </div>
             )}
           </motion.div>
@@ -531,7 +536,7 @@ function TeamRow({ team, index, status, score, maxScore = 40, onUndo, undoing, o
           )}
           <div className="text-right">
             <p className="text-base font-semibold mono" style={{ color: 'var(--cream-60)', letterSpacing: '-0.02em' }}>
-              {score}
+              {formatScore(score ?? 0)}
             </p>
             <p className="text-xs" style={{ color: 'var(--cream-35)' }}>/ {maxScore}</p>
           </div>
@@ -548,17 +553,35 @@ function ScoreCard({ cat, val, onChange }) {
   const pct = cat.max ? Math.min(100, (val / cat.max) * 100) : 0;
   const presets = [...new Set([0, Math.round(cat.max * 0.25), Math.round(cat.max * 0.5), Math.round(cat.max * 0.75), cat.max])];
 
+  const handleDirectInput = (raw) => {
+    if (raw === '') {
+      onChange(0);
+      return;
+    }
+    const num = Number(raw);
+    if (!Number.isFinite(num)) return;
+    const clamped = Math.min(cat.max, Math.max(0, Math.round(num * 10) / 10));
+    onChange(clamped);
+  };
+
   return (
     <div className="card-hi p-4">
-      <div className="flex items-center justify-between mb-3">
+      <div className="flex items-center justify-between gap-2 mb-3">
         <p className="text-sm font-medium" style={{ color: 'var(--cream-60)' }}>{cat.label}</p>
-        <div className="flex items-baseline gap-1">
-          <motion.span key={val} className="font-semibold mono"
-            style={{ fontSize: '1.1rem', color: 'var(--cream)', letterSpacing: '-0.02em' }}
-            initial={{ scale: 0.85 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 300 }}>
-            {formatScore(val)}
-          </motion.span>
-          <span className="text-xs" style={{ color: 'var(--cream-35)' }}>/{cat.max}</span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <input
+            type="number"
+            min={0}
+            max={cat.max}
+            step={0.1}
+            inputMode="decimal"
+            aria-label={`${cat.label} numeric score`}
+            value={val}
+            onChange={(e) => handleDirectInput(e.target.value)}
+            className="field mono text-right"
+            style={{ width: '68px', padding: '4px 8px', fontSize: '0.95rem', fontWeight: 600 }}
+          />
+          <span className="text-xs mono" style={{ color: 'var(--cream-35)' }}>/{cat.max}</span>
         </div>
       </div>
 
@@ -570,7 +593,7 @@ function ScoreCard({ cat, val, onChange }) {
         </div>
         <input type="range" min={0} max={cat.max} step={0.1} value={val}
           onChange={e => onChange(Number(e.target.value))}
-          className="absolute inset-0 w-full opacity-0 cursor-pointer"
+          className="absolute inset-x-0 w-full opacity-0 cursor-pointer"
           aria-label={`${cat.label} score`}
           style={{ height: '28px', top: '50%', transform: 'translateY(-50%)', touchAction: 'none' }} />
       </div>
