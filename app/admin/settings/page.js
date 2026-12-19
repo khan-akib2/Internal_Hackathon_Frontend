@@ -23,7 +23,7 @@ const DEFAULT_AWARDS = [
 ];
 
 const DEFAULT_ROUNDS = [
-  { roundNumber: 1, name: 'Round 1', groupNamesText: 'Group A, Group B', qualifyPerGroup: 3 },
+  { roundNumber: 1, name: 'Round 1', groupNamesText: 'Group A, Group B', qualifyPerGroup: 6 },
   { roundNumber: 2, name: 'Round 2 (Finals)', groupNamesText: '', qualifyPerGroup: 0 }
 ];
 
@@ -435,7 +435,7 @@ export default function AdminScoringSettings() {
                 Rounds & Group Structure
               </h2>
               <p className="text-xs mt-1" style={{ color: 'var(--cream-35)' }}>
-                Add or remove rounds, configure groups, and set how many top teams qualify per group.
+                Add or remove rounds, configure groups, and set how many top teams qualify overall.
               </p>
             </div>
 
@@ -503,7 +503,7 @@ export default function AdminScoringSettings() {
                   </div>
                   <div>
                     <label className="block text-[11px] font-medium mb-1" style={{ color: 'var(--cream-35)' }}>
-                      Top qualifiers per group (0 = final round)
+                      Top qualifiers overall (0 = final round)
                     </label>
                     <input
                       type="number"

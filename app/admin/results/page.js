@@ -113,7 +113,8 @@ export default function AdminResults() {
   } = results || {};
   const hasNextRound = rounds.some((r) => r.roundNumber === resRound + 1);
   const groupNames = roundConfig?.groupNames || [];
-  const qualifyPerGroup = Number(roundConfig?.qualifyPerGroup || 0);
+  const qualifierCount = 6;
+  const qualifiedTeamIds = new Set(rankings.slice(0, qualifierCount).map((r) => r.team?._id).filter(Boolean));
   const awardItems = awards.length
     ? awards
     : [
@@ -167,7 +168,7 @@ export default function AdminResults() {
                 </button>
               ))}
             </div>
-            {hasNextRound && qualifyPerGroup > 0 && rankings.length > 0 && (
+            {hasNextRound && rankings.length > 0 && (
               <button
                 onClick={promoteQualifiers}
                 disabled={promoting}
@@ -175,7 +176,7 @@ export default function AdminResults() {
                 style={{ padding: '6px 12px', fontSize: '12px', gap: '5px' }}
               >
                 <ArrowUpRight size={12} strokeWidth={2} />
-                {promoting ? 'Promoting…' : `Promote Top ${qualifyPerGroup}${groupNames.length ? ' / Group' : ''} to Round ${resRound + 1}`}
+                {promoting ? 'Promoting…' : `Promote Top ${qualifierCount} Overall to Round ${resRound + 1}`}
               </button>
             )}
           </div>
@@ -271,7 +272,7 @@ export default function AdminResults() {
                         ) : (
                           <div className="space-y-1.5">
                             {groupEntries.map((entry, idx) => {
-                              const qualifies = qualifyPerGroup > 0 && idx < qualifyPerGroup;
+                              const qualifies = qualifiedTeamIds.has(entry.team?._id);
                               return (
                                 <div key={entry.team?._id || idx}
                                   className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg"

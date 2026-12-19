@@ -567,16 +567,17 @@ function ScoreCard({ cat, val, onChange }) {
           <motion.div className="h-1 rounded-full" style={{ background: 'var(--cream)' }}
             animate={{ width: `${pct}%` }} transition={{ type: 'spring', stiffness: 260, damping: 24 }} />
         </div>
-        <input type="range" min={0} max={cat.max} value={val}
+        <input type="range" min={0} max={cat.max} step={1} value={val}
           onChange={e => onChange(Number(e.target.value))}
           className="absolute inset-0 w-full opacity-0 cursor-pointer"
-          style={{ height: '100%' }} />
+          aria-label={`${cat.label} score`}
+          style={{ height: '28px', top: '50%', transform: 'translateY(-50%)', touchAction: 'none' }} />
       </div>
 
       {/* Quick picks */}
       <div className="flex gap-1.5">
         {presets.map(v => (
-          <button key={v} onClick={() => onChange(v)}
+          <button type="button" key={v} onClick={() => onChange(v)}
             className="flex-1 py-1.5 rounded-lg text-xs font-medium transition-all"
             style={val === v ? {
               background: 'var(--cream)', color: 'var(--bg)'
