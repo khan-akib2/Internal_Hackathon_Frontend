@@ -18,6 +18,7 @@ const DEFAULT_CATEGORIES = [
 ];
 
 const buildEmpty = (cats) => Object.fromEntries(cats.map(c => [c.key, 0]));
+const formatScore = (value) => Number.isInteger(Number(value)) ? Number(value) : Number(value).toFixed(1);
 
 export default function JudgeDashboard() {
   const { user, loading, logout } = useAuth('judge');
@@ -407,7 +408,7 @@ export default function JudgeDashboard() {
                 <motion.span key={total} className="font-semibold mono"
                   style={{ fontSize: '1.6rem', color: 'var(--cream)', letterSpacing: '-0.04em' }}
                   initial={{ scale: 0.9 }} animate={{ scale: 1 }}>
-                  {total}
+                  {formatScore(total)}
                 </motion.span>
                 <span className="text-sm" style={{ color: 'var(--cream-35)' }}> / {maxTotal}</span>
               </div>
@@ -457,7 +458,7 @@ export default function JudgeDashboard() {
                   <span className="w-4 h-4 border-2 rounded-full animate-spin"
                     style={{ borderColor: 'rgba(6,6,6,0.2)', borderTopColor: 'var(--bg)' }} />
                 ) : (
-                  <><Send size={13} strokeWidth={2} /> Submit Score &mdash; {total}/{maxTotal}</>
+                  <><Send size={13} strokeWidth={2} /> Submit Score &mdash; {formatScore(total)}/{maxTotal}</>
                 )}
               </motion.button>
             </div>
@@ -555,7 +556,7 @@ function ScoreCard({ cat, val, onChange }) {
           <motion.span key={val} className="font-semibold mono"
             style={{ fontSize: '1.1rem', color: 'var(--cream)', letterSpacing: '-0.02em' }}
             initial={{ scale: 0.85 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 300 }}>
-            {val}
+            {formatScore(val)}
           </motion.span>
           <span className="text-xs" style={{ color: 'var(--cream-35)' }}>/{cat.max}</span>
         </div>
@@ -567,7 +568,7 @@ function ScoreCard({ cat, val, onChange }) {
           <motion.div className="h-1 rounded-full" style={{ background: 'var(--cream)' }}
             animate={{ width: `${pct}%` }} transition={{ type: 'spring', stiffness: 260, damping: 24 }} />
         </div>
-        <input type="range" min={0} max={cat.max} step={1} value={val}
+        <input type="range" min={0} max={cat.max} step={0.1} value={val}
           onChange={e => onChange(Number(e.target.value))}
           className="absolute inset-0 w-full opacity-0 cursor-pointer"
           aria-label={`${cat.label} score`}
