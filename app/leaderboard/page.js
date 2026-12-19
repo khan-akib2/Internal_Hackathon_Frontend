@@ -146,7 +146,7 @@ export default function Leaderboard() {
             ))}
           </div>
 
-          {data.rankings.length === 0 && !(data.awards || []).some(a => a.team) ? (
+          {data.rankings.length === 0 && !(data.awards || []).some(a => a.team || (a.tiedTeams && a.tiedTeams.length > 0)) ? (
               <div className="text-center py-20">
                 <p className="text-sm font-medium mb-1" style={{ color: 'var(--cream-35)' }}>
                   No results yet
@@ -252,16 +252,46 @@ export default function Leaderboard() {
                   <motion.div key={award.key || i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: i * 0.1 }}
                     className="card-hi p-5">
-                    <div className="mb-3">
-                      <p className="text-sm font-semibold mb-0.5" style={{ color: 'var(--cream)', letterSpacing: '-0.01em' }}>
-                        {award.label}
-                      </p>
-                      {award.description && (
-                        <p className="text-xs" style={{ color: 'var(--cream-35)' }}>{award.description}</p>
-                      )}
+                    <div className="flex items-start justify-between gap-3 mb-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold mb-0.5" style={{ color: 'var(--cream)', letterSpacing: '-0.01em' }}>
+                          {award.label}
+                        </p>
+                        {award.description && (
+                          <p className="text-xs" style={{ color: 'var(--cream-35)' }}>{award.description}</p>
+                        )}
+                      </div>
+                      {award.isTie ? (
+                        <span className="tag shrink-0" style={{ color: 'var(--accent)', borderColor: 'rgba(192,168,122,0.35)' }}>
+                          Tie · {award.tiedTeams?.length} teams
+                        </span>
+                      ) : (award.roundName || award.round) ? (
+                        <span className="tag shrink-0">
+                          {award.roundName || `Round ${award.round}`}
+                        </span>
+                      ) : null}
                     </div>
                     <div className="divider mb-3" />
-                    {award.team ? (
+                    {award.isTie && award.tiedTeams?.length > 1 ? (
+                      <div className="space-y-1.5">
+                        {award.tiedTeams.map((t, idx) => (
+                          <div key={t.teamId || idx} className="flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium truncate" style={{ color: 'var(--cream-60)' }}>
+                                {t.team?.teamName}
+                              </p>
+                              <p className="text-xs truncate" style={{ color: 'var(--cream-35)' }}>
+                                {t.roundName || `Round ${t.round}`}
+                              </p>
+                            </div>
+                            <p className="font-semibold mono shrink-0"
+                              style={{ fontSize: '1.05rem', color: 'var(--accent)', letterSpacing: '-0.02em' }}>
+                              {Number(t.score).toFixed(1)}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    ) : award.team ? (
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium truncate" style={{ color: 'var(--cream-60)' }}>

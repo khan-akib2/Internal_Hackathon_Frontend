@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import logoImg from '@/public/logo.png';
 
 /**
  * size: 'sm' | 'md' | 'lg' | 'xl'
@@ -20,7 +21,7 @@ export default function Logo({ size = 'md', showText = true, href, className = '
     <div className={`flex items-center gap-3 ${className}`} style={{ userSelect: 'none' }}>
       <div style={{ width: dims.w, height: dims.h, position: 'relative', flexShrink: 0, borderRadius: '6px', overflow: 'hidden' }}>
         <Image
-          src="/logo.png"
+          src={logoImg}
           alt="NexHack2.0 Hackathon 2026"
           fill
           sizes={`${dims.w}px`}

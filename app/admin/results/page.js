@@ -23,6 +23,7 @@ export default function AdminResults() {
   const [promoting, setPromoting] = useState(false);
   const [clearTarget, setClearTarget] = useState(null);
   const [clearing, setClearing] = useState(false);
+  const [resolvingAward, setResolvingAward] = useState('');
 
   useEffect(() => { if (!loading) load(); }, [loading]);
 
@@ -82,6 +83,19 @@ export default function AdminResults() {
       toast.error(err.response?.data?.message || 'Failed to clear scores');
     } finally {
       setClearing(false);
+    }
+  };
+
+  const resolveAwardTie = async (awardKey, winnerTeamId) => {
+    setResolvingAward(awardKey);
+    try {
+      const { data } = await api.post('/admin/awards/resolve', { awardKey, winnerTeamId });
+      toast.success(data.message || 'Award updated');
+      load(true, selectedRound || results?.selectedRound);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update award winner');
+    } finally {
+      setResolvingAward('');
     }
   };
 
@@ -305,8 +319,62 @@ export default function AdminResults() {
                 {awardItems.map((award, i) => (
                   <motion.div key={award.key || i} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
                     transition={{ delay: 0.3 + i * 0.07 }} className="card-hi p-4">
-                    <p className="text-xs font-medium mb-2.5" style={{ color: 'var(--cream-35)' }}>{award.label}</p>
-                    {award.team ? (
+                    <div className="flex items-center justify-between gap-2 mb-2.5">
+                      <p className="text-xs font-medium truncate" style={{ color: 'var(--cream-35)' }}>{award.label}</p>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {award.isTie && (
+                          <span className="tag" style={{ color: 'var(--accent)', borderColor: 'rgba(192,168,122,0.35)' }}>
+                            Tie · {award.tiedTeams?.length} teams
+                          </span>
+                        )}
+                        {!award.isTie && (award.roundName || award.round) && (
+                          <span className="tag">
+                            {award.roundName || `Round ${award.round}`}
+                          </span>
+                        )}
+                        {award.isManualOverride && award.hasTiedCandidates && (
+                          <button
+                            type="button"
+                            onClick={() => resolveAwardTie(award.key, null)}
+                            disabled={resolvingAward === award.key}
+                            className="btn-ghost"
+                            style={{ padding: '2px 7px', fontSize: '10px' }}
+                          >
+                            Reset tie
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {award.isTie && award.tiedTeams?.length > 1 ? (
+                      <div className="space-y-2">
+                        {award.tiedTeams.map((t, idx) => (
+                          <div
+                            key={t.teamId || idx}
+                            className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg"
+                            style={{ background: 'var(--surface)', border: '1px solid var(--line)' }}
+                          >
+                            <div className="min-w-0">
+                              <p className="text-xs font-medium truncate" style={{ color: 'var(--cream)' }}>
+                                {t.team?.teamName}
+                              </p>
+                              <p className="text-[11px] truncate" style={{ color: 'var(--cream-35)' }}>
+                                {t.roundName || `Round ${t.round}`} · {Number(t.score).toFixed(1)} pts
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={resolvingAward === award.key}
+                              onClick={() => resolveAwardTie(award.key, t.teamId)}
+                              className="btn-primary shrink-0"
+                              style={{ padding: '4px 10px', fontSize: '11px' }}
+                            >
+                              {resolvingAward === award.key ? 'Saving…' : 'Select winner'}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : award.team ? (
                       <div className="flex items-end justify-between gap-2">
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium truncate" style={{ color: 'var(--cream)' }}>
