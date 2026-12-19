@@ -32,6 +32,8 @@ export default function AdminTeams() {
   const [selectedIds, setSelectedIds] = useState([]);
   const [confirmBulk, setConfirmBulk] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [clearScoresTeam, setClearScoresTeam] = useState(null);
+  const [clearingScores, setClearingScores] = useState(false);
 
   useEffect(() => { if (!loading) load(); }, [loading]);
 
@@ -90,6 +92,23 @@ export default function AdminTeams() {
     }
   };
 
+  const clearTeamScores = async () => {
+    if (!clearScoresTeam) return;
+    setClearingScores(true);
+    try {
+      const { data } = await api.delete(`/teams/${clearScoresTeam._id}/scores`);
+      if (data.team) {
+        setTeams(p => p.map(t => t._id === data.team._id ? data.team : t));
+      }
+      toast.success(data.message || 'Team scores cleared');
+      setClearScoresTeam(null);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to clear scores');
+    } finally {
+      setClearingScores(false);
+    }
+  };
+
   const openEdit = (team) => {
     setForm({
       teamName: team.teamName || '',
@@ -101,7 +120,7 @@ export default function AdminTeams() {
       techStack: team.techStack || '',
       members: (team.members || []).join(', '),
       group: team.group || '',
-      rounds: (team.rounds?.length ? team.rounds : [1]).join(', '),
+      rounds: (Array.isArray(team.rounds) ? team.rounds : [1]).join(', '),
       prdUrl: team.prdUrl || '',
       trdUrl: team.trdUrl || '',
       pdfUrl: team.pdfUrl || '',
@@ -232,9 +251,13 @@ export default function AdminTeams() {
                           {team.group}
                         </span>
                       )}
-                      {(team.rounds?.length ? team.rounds : [1]).map((r) => (
-                        <span key={r} className="tag shrink-0 whitespace-nowrap">R{r}</span>
-                      ))}
+                      {(Array.isArray(team.rounds) ? team.rounds : [1]).length === 0 ? (
+                        <span className="tag shrink-0 whitespace-nowrap" style={{ color: 'var(--cream-35)' }}>No rounds</span>
+                      ) : (
+                        (Array.isArray(team.rounds) ? team.rounds : [1]).map((r) => (
+                          <span key={r} className="tag shrink-0 whitespace-nowrap">R{r}</span>
+                        ))
+                      )}
                     </div>
                     <p className="font-semibold text-sm mb-0.5" style={{ color: 'var(--cream)' }}>
                       {team.teamName}
@@ -432,6 +455,7 @@ export default function AdminTeams() {
         onClose={() => setViewTeam(null)}
         onOpenDoc={setActiveDoc}
         onEdit={(t) => { setViewTeam(null); openEdit(t); }}
+        onClearScores={(t) => { setViewTeam(null); setClearScoresTeam(t); }}
       />
 
       <DocumentViewer doc={activeDoc} onClose={() => setActiveDoc(null)} />
@@ -454,6 +478,16 @@ export default function AdminTeams() {
         loading={bulkDeleting}
         onConfirm={bulkDelete}
         onCancel={() => setConfirmBulk(false)}
+      />
+
+      <ConfirmModal
+        open={Boolean(clearScoresTeam)}
+        title="Clear team scores?"
+        message={clearScoresTeam ? `Remove all submitted scores for "${clearScoresTeam.teamName}" and remove it from all rounds? This action cannot be undone.` : ''}
+        confirmLabel="Clear scores"
+        loading={clearingScores}
+        onConfirm={clearTeamScores}
+        onCancel={() => setClearScoresTeam(null)}
       />
     </SidebarShell>
   );
