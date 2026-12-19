@@ -81,25 +81,24 @@ export default function Leaderboard() {
             className="text-xs font-medium uppercase tracking-[0.18em] mb-4"
             style={{ color: 'var(--accent)' }}
           >
-            Results Pending
+            Results Private
           </p>
 
           <h2
             className="font-medium leading-snug mb-3"
             style={{ fontSize: '1.25rem', color: 'var(--cream)', letterSpacing: '-0.02em' }}
           >
-            Hold your horses, code wizards — the trophies are still getting polished.
+            Team results are available to admins and judges only.
           </h2>
 
           <p className="text-sm leading-relaxed mb-6" style={{ color: 'var(--cream-60)' }}>
-            Our judges are busy arguing over semicolons, counting caffeine cups, and figuring out who broke production in the coolest way.
-            The scoreboard will appear here as soon as the admin publishes the results.
+            The audience leaderboard does not show team rankings or scores.
           </p>
 
           <div className="divider mb-4" />
 
           <p className="text-xs" style={{ color: 'var(--cream-35)' }}>
-            Good code takes time — legendary rankings take just a little longer. Checking every 30s automatically.
+            Sign in with an admin or judge account to view results.
           </p>
         </motion.div>
       ) : (
